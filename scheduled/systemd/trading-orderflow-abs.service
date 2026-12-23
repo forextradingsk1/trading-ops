@@ -1,0 +1,13 @@
+[Unit]
+Description=NQ absorption setups for the order-flow page (paper rule, read-only from the recorder database; strategy-lab/strategies/orderflow/absorption_live.py)
+After=trading-orderflow.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/trading/strategy-lab
+ExecStart=%h/trading/.venv/bin/python -u strategies/orderflow/absorption_live.py
+Restart=always
+RestartSec=60
+
+[Install]
+WantedBy=default.target

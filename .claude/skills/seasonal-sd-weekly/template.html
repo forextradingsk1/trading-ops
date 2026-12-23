@@ -1,0 +1,557 @@
+<meta charset="utf-8">
+<title>Seasonal S/D Setups</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<!--
+  Template for the weekly Seasonal S/D setups report (seasonal-sd-weekly skill). Everything is rendered from
+  setups.json (= strategy-lab/strategies/weekly_sd_zones/live/latest.json, published alongside as a file), so a
+  weekly refresh only republishes the data file plus this page. Edit only the WEEK_NOTE paragraph below with one
+  or two fresh sentences per run (what stands out this week); the rest is data-driven.
+  Same palette, fonts and chart library as the COT Extremes Board (cot-page-report skill) - keep them aligned.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,440;9..144,560;9..144,640&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  /* Layout: one reading column - headline, setup list (the week's work), chart of the selected setup,
+     seasonal slots, trade diary, method. Tokens shared with the COT Extremes Board. */
+  :root{
+    --page:#f9f9f7; --surface:#fcfcfb; --surface-2:#f2f1ec; --ink:#0b0b0b; --ink-2:#52514e; --muted:#898781;
+    --border:rgba(11,11,11,0.10); --hairline:#e1e0d9; --accent:#9c6b32;
+    --short:#e34948; --short-soft:#f8dedd; --long:#2a78d6; --long-soft:#dde8f8;
+    --ok:#1f8a5c; --ok-soft:#dcefe5; --warn:#a8690f; --warn-soft:#f6e9d3;
+    --candle-up:#26a69a; --candle-down:#ef5350; --wzone:#7b4fd0;
+    --display:"Fraunces", Georgia, serif; --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono:"IBM Plex Mono", ui-monospace, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+    color-scheme:dark; --page:#0d0d0d; --surface:#1a1a19; --surface-2:#232321; --ink:#ffffff; --ink-2:#c3c2b7;
+    --muted:#8f8d86; --border:rgba(255,255,255,0.12); --hairline:#2c2c2a; --accent:#d3a869;
+    --short:#e66767; --short-soft:rgba(230,103,103,0.16); --long:#3987e5; --long-soft:rgba(57,135,229,0.16);
+    --ok:#3fb37f; --ok-soft:rgba(63,179,127,0.15); --warn:#d9a24a; --warn-soft:rgba(217,162,74,0.16);
+    --wzone:#b196f0; } }
+  :root[data-theme="dark"]{
+    color-scheme:dark; --page:#0d0d0d; --surface:#1a1a19; --surface-2:#232321; --ink:#ffffff; --ink-2:#c3c2b7;
+    --muted:#8f8d86; --border:rgba(255,255,255,0.12); --hairline:#2c2c2a; --accent:#d3a869;
+    --short:#e66767; --short-soft:rgba(230,103,103,0.16); --long:#3987e5; --long-soft:rgba(57,135,229,0.16);
+    --ok:#3fb37f; --ok-soft:rgba(63,179,127,0.15); --warn:#d9a24a; --warn-soft:rgba(217,162,74,0.16);
+    --wzone:#b196f0; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--page); color:var(--ink); font-family:var(--sans);
+    padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px));
+    padding-block:40px 64px; }
+  .wrap{ max-width:1480px; margin:0 auto; display:flex; flex-direction:column; gap:30px; }
+  .eyebrow{ font-family:var(--mono); font-size:12px; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--accent); font-weight:600; display:flex; align-items:center; gap:10px; }
+  .eyebrow::before{ content:""; width:7px; height:7px; border-radius:50%; background:var(--accent); }
+  h1{ font-family:var(--display); font-weight:560; font-size:clamp(30px,5vw,44px); line-height:1.08;
+    letter-spacing:-.01em; margin:12px 0 8px; text-wrap:balance; }
+  h2{ font-family:var(--display); font-weight:560; font-size:23px; margin:0 0 4px; text-wrap:balance; }
+  .dek{ font-size:15.5px; line-height:1.6; color:var(--ink-2); max-width:68ch; margin:0; }
+  .sub{ font-size:13.5px; color:var(--muted); margin:0 0 12px; line-height:1.5; max-width:75ch; }
+  .strip{ display:flex; flex-wrap:wrap; gap:8px 22px; margin-top:18px; padding:12px 0; border-block:1px solid var(--hairline); }
+  .strip div{ display:flex; flex-direction:column; gap:2px; min-width:92px; }
+  .strip b{ font-family:var(--mono); font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .strip span{ font-size:11.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  .tbl{ overflow-x:auto; border:1px solid var(--border); border-radius:6px; background:var(--surface); }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; }
+  th{ text-align:left; font-weight:600; font-size:11.5px; letter-spacing:.06em; text-transform:uppercase;
+    color:var(--muted); padding:9px 8px; border-bottom:1px solid var(--hairline); background:var(--surface-2); white-space:nowrap; }
+  td{ padding:9px 8px; border-bottom:1px solid var(--hairline); vertical-align:top; }
+  tr:last-child td{ border-bottom:0; }
+  td.num{ font-family:var(--mono); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  tbody tr.pick{ cursor:pointer; }
+  tbody tr.pick:hover td{ background:var(--surface-2); }
+  tbody tr.sel td{ background:var(--long-soft); }
+  tbody tr.skip td{ color:var(--muted); }
+  tr.pick:focus-visible{ outline:2px solid var(--accent); outline-offset:-2px; }
+  .mk{ font-weight:700; white-space:nowrap; }
+  .pill{ display:inline-block; padding:1px 8px; border-radius:999px; font:600 11.5px var(--mono); letter-spacing:.04em; white-space:nowrap; }
+  .p-buy{ background:var(--long-soft); color:var(--long); } .p-sell{ background:var(--short-soft); color:var(--short); }
+  .p-ok{ background:var(--ok-soft); color:var(--ok); } .p-warn{ background:var(--warn-soft); color:var(--warn); }
+  .p-mute{ background:var(--surface-2); color:var(--muted); }
+  .p-dl{ color:var(--wzone); border:1px solid var(--wzone); background:transparent; }
+  .p-in{ color:var(--accent); border:1px solid var(--accent); background:transparent; }
+  .rate-A{ background:var(--ok-soft); color:var(--ok); } .rate-B{ background:var(--surface-2); color:var(--ink-2); border:1px solid var(--border); }
+  .rate-C{ background:var(--warn-soft); color:var(--warn); }
+  .rate-big{ font-size:13px; padding:2px 10px; }
+  .acct-lab{ font:600 11px var(--mono); text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin-top:4px; }
+  .acct-lab i{ display:inline-block; width:14px; height:0; border-top:2px solid var(--c); vertical-align:middle; margin-right:6px; }
+  .small{ font-size:12.5px; color:var(--muted); }
+  .card{ border:1px solid var(--border); border-radius:8px; background:var(--surface); padding:16px; display:flex; flex-direction:column; gap:10px; }
+  .card-head{ display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 16px; align-items:baseline; }
+  .card-head h3{ font-family:var(--display); font-weight:560; font-size:20px; margin:0; }
+  .plan{ font-size:13.5px; color:var(--ink-2); line-height:1.55; }
+  #chart{ width:100%; height:380px; }
+  .legend{ display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12px; color:var(--muted); }
+  .legend i{ display:inline-block; width:18px; height:0; border-top:2px solid; vertical-align:middle; margin-right:5px; }
+  .note{ font-size:14.5px; line-height:1.6; color:var(--ink-2); max-width:72ch; margin:0; }
+  details{ border-bottom:1px solid var(--hairline); padding:10px 0; }
+  details:last-child{ border-bottom:0; }
+  summary{ cursor:pointer; display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; list-style:none; }
+  summary::-webkit-details-marker{ display:none; }
+  summary::before{ content:"▸"; color:var(--muted); font-size:12px; }
+  details[open] summary::before{ content:"▾"; }
+  details p{ margin:8px 0 0 18px; font-size:13.5px; line-height:1.6; color:var(--ink-2); max-width:80ch; }
+  .tchart{ margin:10px 0 4px 18px; height:280px; }
+  .tlegend{ margin:4px 0 0 18px; font-size:12px; color:var(--muted); }
+  .diary{ border:1px solid var(--border); border-radius:6px; background:var(--surface); padding:4px 14px; }
+  .method{ font-size:13px; line-height:1.65; color:var(--ink-2); max-width:80ch; }
+  .method li{ margin-bottom:4px; }
+  .banner{ border-left:3px solid var(--accent); background:var(--surface); border-radius:6px; padding:10px 14px; font-size:13.5px; line-height:1.6; color:var(--ink-2); max-width:80ch; margin:0; }
+  .banner b{ color:var(--ink); }
+  .err{ color:var(--short); font-family:var(--mono); font-size:13px; }
+  @media (max-width:560px){ #chart{ height:300px; } .strip div{ min-width:76px; } }
+  @media (prefers-reduced-motion: reduce){ *{ transition:none!important; } }
+</style>
+
+<div class="wrap">
+  <a href="../" style="display:inline-block;margin:0 0 12px;font-size:13.5px;color:inherit;opacity:.7;text-decoration:none">&larr; Strategy pages</a>
+  <header>
+    <div class="eyebrow" id="eyebrow">Seasonal S/D · weekly setups</div>
+    <h1 id="headline">Setups for the week</h1>
+    <p class="dek" id="dek">Daily supply and demand zones that sit inside an agreeing seasonal window, or in FX where
+      the dealer ranking agrees, with the target set by the nearest opposing weekly zone.</p>
+    <div class="strip" id="strip"></div>
+  </header>
+
+  <section>
+    <p class="note" id="weeknote">WEEK_NOTE</p>
+  </section>
+
+  <section id="cyclesec" hidden>
+    <p class="banner" id="cycle"></p>
+  </section>
+
+  <section>
+    <h2>Setups</h2>
+    <p class="sub">The nearest fresh daily zone (2-candle base, never touched) per market and side, in the direction of an
+      active or starting seasonal window of at least 8/10 winning years, within 5 ATR of price. FX zones with no window
+      are listed too when the dealer ranking agrees (<span class="pill p-dl">dealers</span>; tracked in their own paper
+      account). Limit at the zone's
+      edge, stop at the wick plus a third of the zone. Gray rows are skipped: too little room before the opposing
+      weekly zone, or an early entry (the zone sits outside any weekly zone while a weekly zone of the same kind waits
+      up to 8 ATR beyond its stop - price tends to run through into it), or an FX major with the COT sequence against it. "Same move" lists the other setups holding a
+      currency the same way. Rating: A best, B worth taking, C weak (a tag, not a rule): COT sequence agrees +1 / against
+      −1, fresh zone (filled within 7 daily bars of forming) +1, strong move away from the zone (first candle body at
+      least 1.02 ATR) +1; A = 2+ points, B = 1, C = 0 or less. Details under "How the setups are picked". Click a row for its chart.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Market</th><th title="setup rating: A best, B worth taking, C weak (a tag, not a rule) - see How the setups are picked">Rating</th><th>Side</th><th>Season / dealers</th><th>Limit</th><th>Stop</th><th>Target</th>
+        <th>Distance</th><th title="COT sequence for the FX majors, commercials' two-leg read for the crosses">COT seq / cross comm.</th><th>Last 4 years</th><th>Size</th></tr></thead>
+      <tbody id="setups"></tbody>
+    </table></div>
+    <p class="small" id="stale"></p>
+    <p class="small" id="earlyskip"></p>
+  </section>
+
+  <section>
+    <h2>Watch list</h2>
+    <p class="sub">The same rules, but the zone is 5 to 12 ATR from price: valid, just unlikely to be reached this week.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Market</th><th title="setup rating: A best, B worth taking, C weak (a tag, not a rule) - see How the setups are picked">Rating</th><th>Side</th><th>Season / dealers</th><th>Limit</th><th>Stop</th><th>Target</th>
+        <th>Distance</th><th title="COT sequence for the FX majors, commercials' two-leg read for the crosses">COT seq / cross comm.</th><th>Last 4 years</th><th>Size</th></tr></thead>
+      <tbody id="watch"></tbody>
+    </table></div>
+  </section>
+
+  <section class="card" id="chartcard">
+    <div class="card-head"><h3 id="ctitle">Chart</h3><span class="small" id="cdate"></span></div>
+    <div class="plan" id="cplan"></div>
+    <div id="chart"></div>
+    <div class="legend">
+      <span><i style="border-color:var(--accent)"></i>limit</span>
+      <span><i style="border-color:var(--short);border-top-style:dashed"></i>stop</span>
+      <span><i style="border-color:var(--ok);border-top-style:dashed"></i>target</span>
+      <span><i style="border-color:var(--muted);border-top-style:dotted"></i>daily zone</span>
+      <span><i style="border-color:var(--wzone);border-top-style:dotted"></i>weekly zones</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Seasonal slots</h2>
+    <p class="sub">Every basket market inside a walk-forward window (8/10 or better) or starting one within 10 days.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Market</th><th>Window</th><th>Wins</th><th>Status</th></tr></thead>
+      <tbody id="slots"></tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Trade diary</h2>
+    <p class="sub" id="diarysub"></p>
+    <div class="card" id="acct">
+      <div class="card-head"><h3>Paper accounts</h3><span class="small" id="acctnote"></span></div>
+      <div class="acct-lab" style="--c:var(--accent)"><i></i>Season · the rule (season and season + dealers trades)</div>
+      <div class="strip" id="acctstrip" style="margin-top:0"></div>
+      <div class="acct-lab" style="--c:var(--wzone)"><i></i>Dealers · FX zones with no window, dealer ranking agrees (tracked separately)</div>
+      <div class="strip" id="acctstrip2" style="margin-top:0"></div>
+      <p class="small" id="acctrule"></p>
+      <p class="small" id="acctab"></p>
+      <div id="equity" style="width:100%;height:180px"></div>
+    </div>
+    <div class="diary" id="diary"></div>
+  </section>
+
+  <section>
+    <h2>How the setups are picked</h2>
+    <ul class="method" id="method"></ul>
+  </section>
+</div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const side = (d) => d > 0 ? '<span class="pill p-buy">BUY</span>' : '<span class="pill p-sell">SELL</span>';
+  const cotPill = (c) => {
+    const t = String(c || "n/a");
+    const cls = /agrees/.test(t) ? "p-ok" : /against/.test(t) ? "p-warn" : "p-mute";
+    return `<span class="pill ${cls}">${esc(t)}${t === "comm against" ? " ⚠" : ""}</span>`;
+  };
+  // COT shown only where it separated trades in the backtest: the sequence for the FX majors, the commercials' warning for
+  // the crosses (setup field cot_note); metals, oil and the US indices show none
+  // exp72 setup rating (a tag, not a rule): COT sequence agrees +1 / against -1, fresh zone +1, strong departure +1
+  const RATE_TXT = { A: "A: best setups", B: "B: worth taking", C: "C: weak, avoid" };
+  const rate = (x, live) => {
+    if (!x || !x.rating) return "";
+    const r = (DATA.rules && DATA.rules.rating) || { age_max: 7, dep_min: 1.02 };
+    const seq = x.cot_seq === "agrees" ? "+1" : x.cot_seq === "against" ? "-1" : "0";
+    const tip = `${RATE_TXT[x.rating]} (${x.rating_pts} points). COT sequence ${x.cot_seq} (${seq}); zone age ${x.zone_age} bars ` +
+      `${x.zone_age <= r.age_max ? "(fresh, +1)" : `(> ${r.age_max}, 0)`}; departure candle body ${x.dep_body} ATR ` +
+      `${x.dep_body >= r.dep_min ? "(strong, +1)" : `(< ${r.dep_min}, 0)`}.` +
+      (live ? (x.rating_fresh_left > 0 ? ` As if filled on the next bar; the fresh point lasts ${x.rating_fresh_left} more bar(s).` : " As if filled on the next bar.") : " At the fill.");
+    return `<span class="pill rate-${x.rating}" title="${esc(tip)}">${x.rating}</span>`;
+  };
+  // the rating column: letter + meaning + the three points
+  const RATE_WEAK = ["XAUUSD", "XAGUSD", "USOIL"];   // the rating did not sort these in the backtest (exp72 follow-up)
+  const rateCell = (s) => {
+    if (!s.rating) return '<span class="small">–</span>';
+    const r = (DATA.rules && DATA.rules.rating) || { age_max: 7, dep_min: 1.02 };
+    const word = { A: "best", B: "take", C: "weak" }[s.rating];
+    const seq = s.cot_seq === "agrees" ? "+1" : s.cot_seq === "against" ? "−1" : "0";
+    return `<span class="pill rate-${s.rating} rate-big" title="${esc(RATE_TXT[s.rating])}">${s.rating} · ${word}</span>` +
+      `<br><span class="small">COT ${seq} · fresh ${s.zone_age <= r.age_max ? "+1" : "0"} · move ${s.dep_body >= r.dep_min ? "+1" : "0"}</span>` +
+      `<br><span class="small">${s.zone_age} bars · ${s.dep_body} ATR</span>` +
+      (RATE_WEAK.includes(s.market) ? `<br><span class="pill p-mute" title="gold, silver and oil: the grades did not sort the backtest trades (A +0.34R, B +2.47R, C +1.07R; 35 trades) - treat the rating as uninformative here">rating weak here</span>` : "");
+  };
+  const noteCell = (c) => (c ? cotPill(c) : '<span class="small">–</span>');
+  const money = (v) => Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const signed = (v) => (v >= 0 ? "+" : "") + money(v);
+  let DATA = null, ALL = [], chart = null, candles = null, lines = [], eqChart = null;
+
+  function fmtDate(s) {
+    const d = new Date(s + "T00:00:00Z");
+    return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  }
+
+  function header(D) {
+    const t = D.setups.filter((s) => !s.skip), near = t.filter((s) => s.dist_atr <= 2);
+    const act = t.filter((s) => s.status === "window active");
+    const dl = t.filter((s) => s.source === "dealers");
+    const st = D.diary.stats || {}, sd = D.diary.stats_dealers || {}, ad = D.account_dealers;
+    const day = D.newest_bar || Object.values(D.data_through).sort().pop();
+    $("eyebrow").textContent = `Seasonal S/D · data to ${fmtDate(day)}`;
+    $("headline").textContent = t.length
+      ? `${t.length - dl.length} setup${t.length - dl.length === 1 ? "" : "s"} in agreeing seasons, ${dl.length} from the dealer ranking, ${near.length} within 2 ATR`
+      : "No tradable setups this week";
+    $("dek").textContent = `${act.length} sit in a seasonal window that is active now, ${t.length - dl.length - act.length} wait for one that starts within ten days, ` +
+      `and ${dl.length} are FX zones with no window where the dealer ranking agrees (tracked in their own account). ` +
+      `The COT sequence (FX majors) and the commercials' read (crosses) are from report week ${D.cot_report}, context only.`;
+    const cells = [[t.length, "tradable"], [near.length, "within 2 ATR"], [D.setups.length - t.length, "skipped"], [D.watch.length, "watch list"],
+      [D.slots.filter((s) => !s.weak && s.active.length).length, "markets in season"],
+      [st.open ?? 0, "open trades"], [st.closed ?? 0, "closed"],
+      [D.account ? money(D.account.balance) : "–", "balance"],
+      [D.account ? (D.account.return_pct >= 0 ? "+" : "") + D.account.return_pct.toFixed(2) + "%" : "–", "return"],
+      [ad ? (ad.return_pct >= 0 ? "+" : "") + ad.return_pct.toFixed(2) + "%" : "–", `dealers (${sd.open ?? 0} open)`]];
+    $("strip").innerHTML = cells.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+  }
+
+  // last 4 years: how often this window moved its way (completed years, hover for each year's move) and how this
+  // strategy's own trades did in this market and direction
+  function hist(s) {
+    const sh = s.season_hist || [], th = s.trade_hist || {};
+    const hits = sh.filter((x) => x.hit).length;
+    const tip = sh.map((x) => `${x.year}: ${x.move >= 0 ? "+" : ""}${x.move.toFixed(1)}%`).join(" · ");
+    const cls = !sh.length ? "p-mute" : hits / sh.length >= 0.75 ? "p-ok" : hits / sh.length <= 0.5 ? "p-warn" : "p-mute";
+    const season = sh.length ? `<span class="pill ${cls}" title="${esc(tip)}">season ${hits}/${sh.length}</span>` : '<span class="small">no record</span>';
+    const tr = th.trades ? `<br><span class="small">trades ${th.wins}/${th.trades} won · ${th.total_R >= 0 ? "+" : ""}${th.total_R.toFixed(1)}R${th.open ? ` · ${th.open} open` : ""}</span>`
+      : `<br><span class="small">no trades${th.open ? ` · ${th.open} open` : ""}</span>`;
+    return season + tr;
+  }
+
+  function setupRows(tb, list, offset, empty) {
+    if (!list.length) { tb.innerHTML = `<tr><td colspan="11" class="small">${empty}</td></tr>`; return; }
+    tb.innerHTML = list.map((s, k) => {
+      const i = k + offset;
+      const w = s.window || {};
+      const dtag = s.dealer_read ? `<br><span class="small">${esc(s.dealer_read)}</span>` : "";
+      const season = s.source === "dealers"
+        ? `<span class="pill p-dl">dealers</span> <span class="small">no window · score ${s.dealer_score >= 0 ? "+" : ""}${Math.round(s.dealer_score)}</span>${dtag}`
+        : (s.status === "window active"
+          ? `${esc(w.label)} <span class="small">day ${w.day}/${w.length}</span>`
+          : `${esc(w.label)} <span class="small">starts in ${w.starts_in} d</span>`) +
+          (s.source === "season + dealers" ? ` <span class="pill p-dl">+ dealers</span>` : "");
+      const tgt = s.skip ? `<span class="small">${esc(s.why)}</span>`
+        : `${s.target} <span class="small">${s.target_R.toFixed(1)}R</span>`;
+      const wk = s.weekly ? `<br><span class="pill p-mute" title="where the daily zone sits against the weekly zones of its kind: nested (>= 50% inside), touching (smaller overlap) or outside. A tag only, no rule: after the early-entry skip the three did about the same in the backtest (2022-26 +0.58 / +0.63 / +0.60R); tracked to see whether nesting separates">weekly ${esc(s.weekly)}</span>` : "";
+      const inTrade = (s.open_trades || []).map((o) => `<br><span class="pill p-in" title="open ${esc(o.source)} trade, entry ${esc(o.entry)}">in trade ${o.dir === "BUY" ? "▲" : "▼"} ${o.R >= 0 ? "+" : ""}${o.R.toFixed(2)}R</span><br><span class="small">${esc(o.dir)} since ${esc(o.fill_date)}</span>`).join("");
+      const size = s.skip ? "–" : (s.size < 1 ? `1/${Math.round(1 / s.size)}` + (s.shares_with.length ? ` <span class="small">${esc(s.shares_with.join(", "))}</span>` : "") : "full") +
+        ((s.theme_with || []).length ? `<br><span class="small" title="same currency move: ${esc(s.theme_with.join(", "))}">same move ×${s.theme_with.length}</span>` : "");
+      return `<tr class="pick${s.skip ? " skip" : ""}" tabindex="0" data-i="${i}">
+        <td class="mk">${esc(s.market)}${s.more_zones ? `<br><span class="small">+${s.more_zones} further</span>` : ""}${wk}${inTrade}</td><td style="white-space:nowrap">${rateCell(s)}</td><td>${side(s.dir)}</td><td>${season}</td>
+        <td class="num">${s.entry}</td><td class="num">${s.stop}</td><td class="num">${tgt}</td>
+        <td class="num">${s.dist_atr.toFixed(1)} ATR</td><td>${noteCell(s.cot_note)}</td><td>${hist(s)}</td><td>${size}</td></tr>`;
+    }).join("");
+    tb.querySelectorAll("tr.pick").forEach((tr) => {
+      const go = () => select(+tr.dataset.i);
+      tr.addEventListener("click", go);
+      tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+    });
+  }
+
+  function ensureChart() {
+    if (chart) return;
+    const el = $("chart");
+    chart = LightweightCharts.createChart(el, {
+      width: el.clientWidth, height: el.clientHeight,
+      layout: { background: { type: "solid", color: css("--surface") }, textColor: css("--ink-2"), fontFamily: "IBM Plex Mono, monospace", fontSize: 11 },
+      grid: { vertLines: { color: css("--hairline") }, horzLines: { color: css("--hairline") } },
+      rightPriceScale: { borderColor: css("--hairline") }, timeScale: { borderColor: css("--hairline"), rightOffset: 4 },
+      localization: { locale: "en-US" },
+      handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+      handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: { time: true, price: true } },
+    });
+    candles = chart.addCandlestickSeries({ upColor: css("--candle-up"), downColor: css("--candle-down"), borderVisible: false,
+      wickUpColor: css("--candle-up"), wickDownColor: css("--candle-down"), priceLineVisible: false });
+    new ResizeObserver(() => chart.applyOptions({ width: el.clientWidth })).observe(el);
+  }
+
+  function select(i) {
+    const s = ALL[i];
+    if (!s) return;
+    document.querySelectorAll("#setups tr, #watch tr").forEach((tr) => tr.classList.toggle("sel", +tr.dataset.i === i));
+    const ch = DATA.charts[s.market];
+    $("ctitle").textContent = `${s.market} ${s.dir > 0 ? "BUY" : "SELL"} at ${s.entry}`;
+    $("cdate").textContent = `zone formed ${fmtDate(s.zone_formed)} · last close ${ch ? ch.candles[ch.candles.length - 1][4] : ""}`;
+    $("cplan").innerHTML = s.skip
+      ? (s.early
+        ? `Skip: ${esc(s.why)}. The daily zone sits outside any weekly zone in front of one; in the backtest (exp58) such entries were the weak spot - price tends to run through into the weekly zone. Wait for a zone at the weekly one.`
+        : /COT sequence/.test(s.why)
+        ? `Skip: ${esc(s.why)}. On the FX majors the trades against the COT sequence lost in both backtest periods; the setup becomes tradable if the sequence turns.`
+        : `Skip: ${esc(s.why)}. The zone stays on the watch list; it becomes tradable only with at least 1.5R of room.`)
+      : `Limit ${s.entry}, stop ${s.stop} (${s.risk_pct.toFixed(2)}% of price), target ${s.target} = ${s.target_R.toFixed(1)}R (${esc(s.why)}). ` +
+        (s.window ? `Season ${esc(s.window.label)}, ${s.window.wins}/10 walk-forward.` : `No seasonal window: listed because the FX dealer ranking agrees (${esc(s.dealer_read)}, score ${Math.round(s.dealer_score)}); a trade goes to the separate dealers account.`) +
+        (s.window && s.source === "season + dealers" ? ` The dealer ranking agrees too (${esc(s.dealer_read)}).` : "") + (s.cot_note ? ` ${s.cross_comm ? `Cross commercials: ${esc(s.cross_comm)}` : `COT sequence: ${esc(s.cot_seq)}`}.` : "") +
+        (s.rating ? ` Rating ${s.rating} (${s.rating_pts} points: COT sequence ${esc(s.cot_seq)}, zone age ${s.zone_age} bars, departure body ${s.dep_body} ATR)` +
+          (RATE_WEAK.includes(s.market) ? " - but for gold, silver and oil the rating did not sort the backtest trades (their C trades made money in the 2022-26 rally), so it says little here."
+            : s.rating === "A" ? " - the best group in the backtest." : s.rating === "B" ? " - worth taking." : " - the weak group in the backtest (about break-even); consider leaving it.") +
+          (s.rating_fresh_left > 0 && s.rating_fresh_left <= 3 ? ` The fresh-zone point is lost after ${s.rating_fresh_left} more bar(s) without a fill.` : "") : "") +
+        (s.size < 1 ? ` Size 1/${Math.round(1 / s.size)}: shares a currency with ${esc(s.shares_with.join(", "))}.` : "") +
+        ((s.theme_with || []).length ? ` Same currency move as ${esc(s.theme_with.join(", "))}: in the backtest no pick among such setups (dealer score, nesting, waiting for the deeper zone) did better than chance, so all stay listed and each fill is sized against the open ones.` : "") +
+        (s.open_trades || []).map((o) => ` Already in trade: ${esc(o.dir)} ${esc(s.market)} since ${esc(o.fill_date)} at ${esc(o.entry)} (${esc(o.source)}), ${o.R >= 0 ? "+" : ""}${o.R.toFixed(2)}R at the last close.`).join("");
+    ensureChart();
+    lines.forEach((l) => candles.removePriceLine(l)); lines = [];
+    if (!ch) return;
+    candles.priceScale().applyOptions({ autoScale: true });
+    // full price precision on the axis and the line labels: 5 decimals FX, 3 JPY pairs / silver, 2 gold, oil, indices
+    const m = s.market, p = /JPY$/.test(m) || m === "XAGUSD" ? 3 : /^[A-Z]{6}$/.test(m) && !/^(XAU|XAG)/.test(m) ? 5 : 2;
+    // the price axis must also show the plan's levels (far watch-list zones sit outside the candles' range)
+    const lv = [s.entry, s.stop, s.target, s.zone_low, s.zone_high].filter((v) => v != null);
+    const lvLo = Math.min(...lv), lvHi = Math.max(...lv);
+    candles.applyOptions({
+      priceFormat: { type: "price", precision: p, minMove: Math.pow(10, -p) },
+      autoscaleInfoProvider: (orig) => {
+        const r = orig();
+        if (!r || !r.priceRange) return r;
+        return { ...r, priceRange: { minValue: Math.min(r.priceRange.minValue, lvLo), maxValue: Math.max(r.priceRange.maxValue, lvHi) } };
+      },
+    });
+    candles.setData(ch.candles.map(([t, o, h, l, c]) => ({ time: t, open: o, high: h, low: l, close: c })));
+    const LS = LightweightCharts.LineStyle;
+    const add = (price, color, style, width = 1) => { if (price != null) lines.push(candles.createPriceLine({ price, color, lineStyle: style, lineWidth: width, axisLabelVisible: true })); };
+    (ch.weekly || []).forEach((w) => { add(w.low, css("--wzone"), LS.Dotted); add(w.high, css("--wzone"), LS.Dotted); });
+    add(s.zone_low, css("--muted"), LS.Dotted); add(s.zone_high, css("--muted"), LS.Dotted);
+    add(s.stop, css("--short"), LS.Dashed, 2);
+    if (!s.skip) add(s.target, css("--ok"), LS.Dashed, 2);
+    add(s.entry, css("--accent"), LS.Solid, 2);
+    chart.timeScale().fitContent();
+  }
+
+  function slots(D) {
+    const rows = [];
+    D.slots.forEach((m) => {
+      m.active.forEach((w) => rows.push({ m, w, k: 0, txt: `in window · day ${w.day}/${w.length} · ends in ${w.ends_in} d` }));
+      m.next.forEach((w) => rows.push({ m, w, k: 1, txt: `starts in ${w.starts_in} d` }));
+    });
+    rows.sort((a, b) => a.k - b.k || (a.k ? a.w.starts_in - b.w.starts_in : a.w.day - b.w.day));
+    $("slots").innerHTML = rows.map(({ m, w, txt }) =>
+      `<tr${m.weak ? ' class="skip"' : ""}><td class="mk">${esc(m.market)}</td><td>${side(w.dir)} ${esc(w.label.slice(w.label.indexOf(" ") + 1))}</td>
+        <td class="num">${w.wins}/10</td><td>${esc(txt)}${m.weak ? ' <span class="pill p-mute">left out</span>' : ""}</td></tr>`).join("")
+      || '<tr><td colspan="4" class="small">No market is in a seasonal window.</td></tr>';
+  }
+
+  function diary(D) {
+    const st = D.diary.stats || {}, sd = D.diary.stats_dealers || {}, tr = D.diary.trades || [];
+    const line = (x) => `${x.trades} trades, ${x.open} open, ${x.closed} closed` +
+      (x.closed ? ` (${x.wins} won, ${x.total_R >= 0 ? "+" : ""}${x.total_R}R, sized ${x.total_R_sized >= 0 ? "+" : ""}${x.total_R_sized}R)` : "");
+    $("diarysub").textContent = tr.length
+      ? `Paper log since ${fmtDate(D.diary_start)}. Season (the rule): ${line(st)}. Dealers (no window, dealer ranking agrees): ${line(sd)}. ` +
+        "Each trade shows where it came from; entry reasons and the COT read are logged when the trade fills and never rewritten. " +
+        "Dealer trades before 26 Oct 2026 were added in a backfill."
+      : `No trade has filled since ${fmtDate(D.diary_start)}.`;
+    $("diary").innerHTML = tr.map((t, i) => {
+      const R = parseFloat(t.R);
+      const pnl = t.pnl_money === "" ? "" : ` · ${signed(parseFloat(t.pnl_money))}`;
+      const res = t.status === "open" ? `<span class="pill p-mute">open ${R >= 0 ? "+" : ""}${R.toFixed(2)}R${pnl}</span>`
+        : `<span class="pill ${R > 0 ? "p-ok" : "p-warn"}">${esc(t.status)} ${R >= 0 ? "+" : ""}${R.toFixed(2)}R${pnl}</span>`;
+      return `<details><summary><span class="num small">${esc(t.fill_date)}</span><span class="mk">${esc(t.market)}</span>
+        ${t.dir === "BUY" ? side(1) : side(-1)} <span class="pill ${t.source === "season" ? "p-mute" : "p-dl"}">${esc(t.source || "season")}</span>${t.rating ? " " + rate(t, false) : ""}${t.early === "yes" ? ' <span class="pill p-warn" title="the early-entry rule (exp58) would have skipped this trade">early entry</span>' : ""}${t.seq_skip === "yes" ? ' <span class="pill p-warn" title="the COT-sequence rule (FX majors) would have skipped this trade">COT seq skip</span>' : ""}${t.weekly ? ` <span class="pill p-mute" title="daily zone vs the weekly zones of its kind on the fill day (tag only)">weekly ${esc(t.weekly)}</span>` : ""} ${res} <span class="small">entry ${esc(t.entry)} · stop ${esc(t.stop)} · target ${esc(t.target)} (${parseFloat(t.target_R).toFixed(1)}R) · risk ${esc(t.risk_acct_pct)}% = ${money(t.risk_money)}${t.cross_comm ? " · " + esc(t.cross_comm) : ((D.rules.seq_markets || []).includes(t.market) ? " · COT seq " + esc(t.cot_seq) : "")}</span></summary>
+        <p>${esc(t.reason)}${t.shares_with ? ` Sized down: shares a currency with ${esc(t.shares_with)}.` : ""}${t.exit_date ? ` Exit ${esc(t.exit_date)} at ${esc(t.exit_price)}; balance after ${money(t.balance_after)}.` : ""}</p>
+        <div class="tchart" data-i="${i}"></div><p class="tlegend">Daily candles · ▲▼ fill · ● exit · ■ zone formed · lines: entry, stop (red), target (green), zone edges (dotted)</p></details>`;
+    }).join("") || '<p class="small">Empty.</p>';
+    $("diary").querySelectorAll("details").forEach((d) => d.addEventListener("toggle", () => {
+      const el = d.querySelector(".tchart");
+      if (d.open && el && !el.dataset.done) { el.dataset.done = "1"; tradeChart(el, D, tr[+el.dataset.i]); }
+    }));
+    account(D);
+  }
+
+  // a diary trade's own chart: daily candles around it, its levels, fill / exit markers (data: trade_charts in setups.json)
+  function tradeChart(el, D, t) {
+    const ch = (D.trade_charts || {})[t.id];
+    if (!ch || !ch.bars.length) { el.outerHTML = '<p class="small">No chart for this trade in this run.</p>'; return; }
+    const m = t.market, p = /JPY$/.test(m) || m === "XAGUSD" ? 3 : /^[A-Z]{6}$/.test(m) && !/^(XAU|XAG)/.test(m) ? 5 : 2;
+    const c = LightweightCharts.createChart(el, { width: el.clientWidth, height: el.clientHeight,
+      layout: { background: { type: "solid", color: css("--surface") }, textColor: css("--ink-2"), fontFamily: "IBM Plex Mono, monospace", fontSize: 11 },
+      grid: { vertLines: { color: css("--hairline") }, horzLines: { color: css("--hairline") } },
+      rightPriceScale: { borderColor: css("--hairline") }, timeScale: { borderColor: css("--hairline"), rightOffset: 4 },
+      localization: { locale: "en-US" },
+      handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+      handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: { time: true, price: true } } });
+    new ResizeObserver(() => c.applyOptions({ width: el.clientWidth })).observe(el);
+    const s = c.addCandlestickSeries({ upColor: css("--candle-up"), downColor: css("--candle-down"), borderVisible: false,
+      wickUpColor: css("--candle-up"), wickDownColor: css("--candle-down"), priceLineVisible: false, lastValueVisible: false,
+      priceFormat: { type: "price", precision: p, minMove: Math.pow(10, -p) } });
+    const num = (v) => (v === "" || v == null ? null : parseFloat(v));
+    const lv = [t.entry, t.stop, t.target, t.zone_low, t.zone_high].map(num).filter((v) => v != null);
+    const lo = Math.min(...lv), hi = Math.max(...lv);
+    s.applyOptions({ autoscaleInfoProvider: (orig) => { const r = orig(); if (!r || !r.priceRange) return r;
+      return { ...r, priceRange: { minValue: Math.min(r.priceRange.minValue, lo), maxValue: Math.max(r.priceRange.maxValue, hi) } }; } });
+    s.setData(ch.bars.map(([tm, o, h, l, cl]) => ({ time: tm, open: o, high: h, low: l, close: cl })));
+    const LS = LightweightCharts.LineStyle;
+    const add = (price, color, style, width = 1) => { if (price != null) s.createPriceLine({ price, color, lineStyle: style, lineWidth: width, axisLabelVisible: true }); };
+    add(num(t.zone_low), css("--muted"), LS.Dotted); add(num(t.zone_high), css("--muted"), LS.Dotted);
+    add(num(t.stop), css("--short"), LS.Dashed, 2); add(num(t.target), css("--ok"), LS.Dashed, 2); add(num(t.entry), css("--accent"), LS.Solid, 2);
+    const buy = t.dir === "BUY", have = new Set(ch.bars.map((b) => b[0])), mk = [];
+    if (have.has(ch.zone)) mk.push({ time: ch.zone, position: buy ? "belowBar" : "aboveBar", color: css("--muted"), shape: "square", text: "zone" });
+    if (have.has(ch.fill)) mk.push({ time: ch.fill, position: buy ? "belowBar" : "aboveBar", color: css("--accent"), shape: buy ? "arrowUp" : "arrowDown", text: "fill " + t.entry });
+    if (ch.exit && have.has(ch.exit)) mk.push({ time: ch.exit, position: "aboveBar", color: t.status === "target" ? css("--ok") : css("--short"), shape: "circle", text: t.status });
+    s.setMarkers(mk.sort((a, b) => (a.time < b.time ? -1 : 1)));
+    // open on the trade (about 50 bars before the fill); drag left for the zone and the run-up
+    const iF = ch.bars.findIndex((b) => b[0] >= ch.fill);
+    c.timeScale().setVisibleLogicalRange({ from: Math.max(0, iF - 50), to: ch.bars.length - 1 + 4 });
+  }
+
+  function account(D) {
+    const a = D.account, ad = D.account_dealers;
+    if (!a) { $("acct").hidden = true; return; }
+    $("acctnote").textContent = `each starts at ${money(a.start)} · ${a.risk_pct}% of the balance per full-size trade, sized-down trades that share of it · sized against the same account's open trades`;
+    const strip = (x) => [[money(x.balance), "balance (closed)"], [(x.return_pct >= 0 ? "+" : "") + x.return_pct.toFixed(2) + "%", "return"],
+      [x.max_dd_pct.toFixed(2) + "%", "max drawdown"], [`${x.wins}/${x.closed}`, "winners"], [x.open_trades, "open trades"],
+      [money(x.open_risk), "open risk"], [signed(x.unrealised), "open P/L"], [money(x.equity), "equity"]]
+      .map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+    $("acctstrip").innerHTML = strip(a);
+    $("acctstrip2").innerHTML = ad ? strip(ad) : '<div><span>no dealer trades yet</span></div>';
+    const rl = (x, name, asIs) => x ? `${name} ${money(x.balance)} (${x.return_pct >= 0 ? "+" : ""}${x.return_pct.toFixed(2)}% vs ${asIs.return_pct >= 0 ? "+" : ""}${asIs.return_pct.toFixed(2)}% as traded), ` +
+      `${x.removed} trade${x.removed === 1 ? "" : "s"} removed, ${x.closed} closed ${x.total_R >= 0 ? "+" : ""}${x.total_R}R, max drawdown ${x.max_dd_pct.toFixed(2)}%` : "";
+    $("acctrule").innerHTML = D.account_rule
+      ? `<b>With the skip rules</b> (early entry; COT sequence against on the FX majors - in force from ${fmtDate(D.rules.early_from)}; here applied back to the diary start for comparison, so partly hindsight - the rules were picked on backtest data that ends inside this period): ` +
+        [rl(D.account_rule, "season", a), ad && D.account_dealers_rule ? rl(D.account_dealers_rule, "dealers", ad) : ""].filter(Boolean).join(" · ") + ". Trades they would have skipped are marked “early entry” or “COT seq skip” below."
+      : "";
+    const ab = (x, name, ru) => x ? `<b>${name}</b> ${money(x.balance)} (${x.return_pct >= 0 ? "+" : ""}${x.return_pct.toFixed(2)}% vs ${ru.return_pct >= 0 ? "+" : ""}${ru.return_pct.toFixed(2)}% for the rule), max drawdown ${x.max_dd_pct.toFixed(2)}% vs ${ru.max_dd_pct.toFixed(2)}%; ` +
+      `${x.removed_c} C trade${x.removed_c === 1 ? "" : "s"} left out: ${x.c_closed} closed, ${x.c_wins} won, ${x.c_total_R >= 0 ? "+" : ""}${x.c_total_R}R${x.c_open ? `, ${x.c_open} open` : ""}` : "";
+    $("acctab").innerHTML = D.account_ab
+      ? `<span style="display:inline-block;width:14px;border-top:2px dashed var(--accent);vertical-align:middle;margin-right:6px"></span><b>A/B shadow</b> (the rule with the skip rules, without C-rated setups; bookkeeping only - the diary and the IB bot still take every grade; forward from ${fmtDate(D.account_ab.since)}, the trades before it were rated with hindsight): ` +
+        [ab(D.account_ab, "season", D.account_rule), D.account_dealers_ab && D.account_dealers_rule && ad ? ab(D.account_dealers_ab, "dealers", D.account_dealers_rule) : ""].filter(Boolean).join(" · ") + ". Dashed lines on the chart."
+      : "";
+    const el = $("equity");
+    if (!eqChart) {
+      eqChart = LightweightCharts.createChart(el, { width: el.clientWidth, height: el.clientHeight,
+        layout: { background: { type: "solid", color: css("--surface") }, textColor: css("--ink-2"), fontFamily: "IBM Plex Mono, monospace", fontSize: 11 },
+        grid: { vertLines: { color: css("--hairline") }, horzLines: { color: css("--hairline") } },
+        rightPriceScale: { borderColor: css("--hairline") }, timeScale: { borderColor: css("--hairline") }, localization: { locale: "en-US" },
+        handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+        handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: { time: true, price: true } } });
+      new ResizeObserver(() => eqChart.applyOptions({ width: el.clientWidth })).observe(el);
+    }
+    const curve = (x) => {
+      const pts = [{ time: D.diary_start, value: x.start }];
+      x.curve.forEach((c) => { if (c.date > pts[pts.length - 1].time) pts.push({ time: c.date, value: c.balance }); else pts[pts.length - 1].value = c.balance; });
+      return pts;
+    };
+    const line = eqChart.addAreaSeries({ lineColor: css("--accent"), topColor: css("--long-soft"), bottomColor: "rgba(0,0,0,0)", lineWidth: 2, priceLineVisible: false,
+      priceFormat: { type: "price", precision: 0, minMove: 1 } });
+    line.setData(curve(a));
+    if (ad) eqChart.addLineSeries({ color: css("--wzone"), lineWidth: 2, priceLineVisible: false, priceFormat: { type: "price", precision: 0, minMove: 1 } })
+      .setData(curve(ad));
+    const dash = (x, col) => { if (x && x.curve) eqChart.addLineSeries({ color: col, lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, priceLineVisible: false, lastValueVisible: false,
+      priceFormat: { type: "price", precision: 0, minMove: 1 } }).setData(curve(x)); };
+    dash(D.account_ab, css("--accent"));
+    if (ad) dash(D.account_dealers_ab, css("--wzone"));
+    line.createPriceLine({ price: a.start, color: css("--muted"), lineStyle: LightweightCharts.LineStyle.Dotted, lineWidth: 1, axisLabelVisible: false });
+    eqChart.timeScale().fitContent();
+  }
+
+  function method(D) {
+    const r = D.rules;
+    $("method").innerHTML = [
+      `Zones: daily supply and demand with a base of at least ${r.base_min} small candles and a departure of 0.75 ATR within two bars. Entry at the base's body edge; stop at the wick extreme moved out ${Math.round(r.ext * 3)}/3 of the zone height, so a sweep of the wick does not kill the zone. Only the first touch is traded.`,
+      `Season: windows re-picked each year from the ten years before it (walk-forward); a zone trades only in the direction of a window with at least ${r.min_wins}/10 winning years, active on the fill day.`,
+      `Target: the edge of the nearest opposing weekly zone, capped at ${r.cap_R}R; under ${r.min_room_R}R of room the setup is skipped. Backtest 2022-26: +0.38R per trade (2016-21: 0.00), versus +0.23R for a fixed 3R target.`,
+      `Last 4 years: "season 3/4" = in how many of the last four completed years the window moved its way from its first to its last day (hover for each year's move; those years were partly inside the ten years the window was picked from, so it flatters the window). "trades 3/8 won · +4.6R" = this strategy's own trades in that market and direction over the last four years (closed trades, same tested rules).`,
+      `Early entry (from ${r.early_from ? fmtDate(r.early_from) : "2 Nov 2026"}): a daily zone that touches no weekly zone of its own kind while one waits within ${r.early_atr ?? 8} ATR beyond its stop is skipped - price tends to run through it into the weekly zone (in the backtest 82% of the losers right in front of a weekly zone went on into it). Backtest 2016-26 (exp58): monthly Sharpe 1.07 / 1.56 (2016-21 / 2022-26) against 0.84 / 1.43, about the same total R on 60% fewer trades, smaller drawdown; the cut-off is not robust at every distance (4 ATR did not help 2022-26). Skipped fills are kept apart to check the rule forward.`,
+      `Size: a setup that holds a currency in the same direction as an open diary trade gets 1/(1 + such trades) of the base risk. That halved the drawdown in the backtest. Several setups in the same currency move (e.g. JPY crosses) all stay listed: no ex-ante pick among them - dealer score, nesting in a weekly zone, waiting for the deeper zone, skipping the first fill - beat taking them all in the backtest (exp59).`,
+      `Basket: 30 markets. ${esc(D.weak.join(", "))} are left out (negative in every period tested). Setups within ${r.max_dist_atr} ATR of price are this week's list, ${r.max_dist_atr}-${r.watch_dist_atr} ATR the watch list; per market and side only the nearest zone is shown. A market whose data is more than 3 days behind is not listed.`,
+      `Dealers (FX only, tracked separately): a fresh zone with no seasonal window is also listed, and traded in its own paper account, when the FX dealer ranking agrees: the dealers' 3-year COT index (CFTC Traders in Financial Futures) of the currency bought is at least ${r.dealer_th ?? 25} points above that of the currency sold (USD counted as 50). In currency futures nobody hedges production; dealers are the market makers on the other side of the trend-following funds. Backtest 2016-26 (exp55): season OR dealers had a monthly Sharpe of 0.93 / 1.49 (2016-21 / 2022-26) against 0.05 / 1.43 for season alone, and the zones beat random entries in the dealers' direction by about 0.27R. Season trades the dealers also agree with are marked "+ dealers" and stay in the season account; inside windows the dealer read added nothing in 2022-26.`,
+      `COT outlook lean (each group at a 3-year extreme, commercials followed, the others faded): no longer shown. It did not separate the trades of any asset group in the backtest (exp38, exp56), and on its own it called the next 4-13 weeks about 50% of the time (signs checked; for EURUSD it was wrong more often than right). It is still logged in the diary files.`,
+      `COT seq: the COT sequence reading (commercials' latest 3-year extreme, then large specs climbing back off their own extreme; the signal holds until the opposite one). Shown for the FX majors only: there it separated the strategy's trades in both periods (live rule 2016-21 / 2022-26: agrees +0.37 / +0.32R, against -0.28 / -0.13R); for metals and oil it made no difference and for the US indices only a small one (and rates, not COT, drive indices). Rule from ${r.seq_from ? fmtDate(r.seq_from) : "2 Nov 2026"}: an FX majors setup with the sequence against it is skipped. After the early-entry skip the majors' trades with it against lost -0.09 / -0.37R (43 / 23 trades) against +1.04 / +0.69R with it agreeing; the majors' monthly Sharpe rose from 0.54 to 0.66 and their drawdown fell from 16.8 / 9.8R to 4.2 / 7.4R (the whole portfolio barely moves, 1.33 to 1.34). Small samples, and the reading was picked from four variants on the same data; skipped fills are kept apart to check it forward. Crosses have no single COT contract; they show the commercials' two-leg 3-year read instead. "comm against ⚠" = commercials at an extreme against the trade: in the backtest such cross trades lost in both periods (-0.43 / -0.61R without a season filter), so treat it as a warning; it is not a hard rule yet.`,
+      `Setup rating (tag only, from 9 Nov 2026; exp72): points = COT sequence agrees +1 / against -1 (no reading or no contract 0); fresh zone, filled within ${(r.rating || {}).age_max ?? 7} daily bars after it became usable, +1; strong departure, the first candle leaving the base has a body of at least ${(r.rating || {}).dep_min ?? 1.02} daily ATR, +1. <b>A</b> = 2+ points, <b>B</b> = 1, <b>C</b> = 0 or less. Backtest 2016-26, live rule with the early-entry skip (677 trades, R unsized): A 131 trades +1.09R per trade (2016-21 +1.50, 2022-26 +0.71), B 277 +0.64R (+0.38 / +0.96), C 269 +0.01R (-0.10 / +0.13). C made about +2R over ten years against +320R for A and B, in both books (season C +0.05R, dealers C -0.07R), so read A as best, B as worth taking and C as weak. A is not reliably better than B: B did better in 2022-26 and A is -0.09R in 2026 so far (7 trades). Caveats: mostly in-sample - the COT sequence was found on these same trades (exp41 / exp56); only the age and departure cut-offs were set on 2016-21 alone. The COT point counts for every market with a COT contract, US indices included (there agrees +0.98R vs against -0.21R, 75 trades); crosses get no COT point. Gold, silver and oil: the grades did not sort their trades (35 trades: A +0.34R, B +2.47R, C +1.07R - the C trades were the 2022-26 rally), and dropping their COT point made it worse (A -1.02R, C +2.13R), so their rating is shown with a "rating weak here" note and read as uninformative. On a setup the rating is as if it fills on the next bar - the fresh point goes once the zone is older than ${(r.rating || {}).age_max ?? 7} bars. Diary trades are rated at their fill; the rule still takes A, B and C. An A/B shadow account (the same trades without the C ones, re-sized against the remaining open trades) is kept next to the diary from 9 Nov 2026 to see whether leaving C out pays forward; in the backtest it kept the total R on 40% fewer trades and cut the unsized drawdown from 23.8R to 20.5R.`,
+      `Election cycle banner (from 9 Nov 2026; exp77): context only, not a rule. US index history since 1950: pre-election years strongest, midterm years weakest, and 1 Oct of the midterm year - 30 Jun of the pre-election year up in all 19 cycles (S&P 500, mean +20%). The seasonal windows use the prior 10 calendar years alike, so the cycle is averaged out of them; the strategy's own index trades by cycle year (2016-26, about 2.5 cycles) do not agree between samples, so no filter.`,
+      `Paper account: starts at 10,000; a full-size trade risks 1% of the balance at its fill, a sized-down one that share; P/L = R result x the amount risked, so the balance compounds. The same diary is in live/diary.xlsx (sheets Trades, Account, Summary).`,
+    ].map((x) => `<li>${x}</li>`).join("");
+  }
+
+  // US presidential election cycle - context for the four US indices only, not a rule (exp77)
+  function cycle(D) {
+    const t = new Date((D.newest_bar || new Date().toISOString().slice(0, 10)) + "T12:00:00");
+    const y = t.getFullYear(), m = t.getMonth() + 1, c = y % 4;
+    const NAME = ["election", "post-election", "midterm", "pre-election"];
+    const on = (c === 2 && m >= 10) || (c === 3 && m <= 6);
+    const y0 = c === 2 ? y : (c === 3 && on) ? y - 1 : y + (2 - c + 4) % 4;
+    const n = ALL.filter((s) => ["NDX", "US500", "US30", "US2000"].includes(s.market) && !s.skip).length;
+    $("cycle").innerHTML =
+      `<b>Election cycle: ${y} is a ${NAME[c]} year.</b> ` +
+      (on ? `The midterm-to-pre-election window (1 Oct ${y0} - 30 Jun ${y0 + 1}) is <b>on</b>: since 1950 the S&P 500 rose in all 19 of these windows (mean +20%; Nasdaq 100 +31%, 10 of 10), against +2-7% for the same months starting in other cycle years. `
+          : `The midterm-to-pre-election window is off; the next one opens 1 Oct ${y0} (since 1950 the S&P 500 rose in all 19 of these windows, mean +20%). `) +
+      `Calendar years since 1950: pre-election +17% (89% up), post-election +8%, election +8%, midterm +5% (58% up; mean drawdown inside the year -17%). ` +
+      `Context for the US indices${n ? ` (${n} setup${n > 1 ? "s" : ""} listed)` : ""} only - the seasonal windows weigh every year alike and the strategy's own index trades since 2016 do not confirm the cycle, so it is not a rule.`;
+    $("cyclesec").hidden = false;
+  }
+
+  fetch("setups.json", { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error("setups.json " + r.status); return r.json(); }).then((D) => {
+    DATA = D; D.watch = D.watch || []; D.stale = D.stale || []; ALL = D.setups.concat(D.watch);
+    header(D);
+    setupRows($("setups"), D.setups, 0, "No fresh zone within 5 ATR sits in an agreeing season this week.");
+    setupRows($("watch"), D.watch, D.setups.length, "Nothing on the watch list.");
+    $("stale").textContent = D.stale.length ? `Not listed, data not current (last bar more than 3 days behind ${fmtDate(D.newest_bar)}): ${D.stale.join(", ")}.` : "";
+    const sk = D.skipped || [];
+    $("earlyskip").innerHTML = sk.length
+      ? `Fills skipped by the rules since ${fmtDate(D.rules.early_from)} (not in the diary; kept to check the rules): ` +
+        sk.map((x) => `<span title="${esc(x.skip_why)}">${esc(x.market)} ${esc(x.dir)} ${esc(x.fill_date)} ${/COT/.test(x.skip_why) ? "(COT seq)" : "(early)"} ${x.status === "open" ? "open" : esc(x.status)} ${(+x.R) >= 0 ? "+" : ""}${(+x.R).toFixed(2)}R</span>`).join(" · ")
+      : (D.rules && D.rules.early_from ? `No fill skipped by the rules since ${fmtDate(D.rules.early_from)}.` : "");
+    slots(D); diary(D); method(D); cycle(D);
+    const first = ALL.findIndex((s) => !s.skip);
+    if (ALL.length) select(first >= 0 ? first : 0); else $("chartcard").hidden = true;
+  }).catch((e) => { $("headline").textContent = "Data could not be loaded"; $("dek").innerHTML = `<span class="err">${esc(e.message)}</span>`; });
+})();
+</script>

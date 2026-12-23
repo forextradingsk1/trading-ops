@@ -1,0 +1,271 @@
+<meta charset="utf-8">
+<title>Alpha Capital accounts</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Real-money prop account diary for the Seasonal S/D A + B setups (Alpha Capital "Alpha Swing" 10k). Rendered from
+  prop.json (= strategy-lab/strategies/weekly_sd_zones/live/alpha/latest.json, written by prop_account.py in the
+  morning run and copied as prop/index.html + prop/prop.json). Inputs are entered by hand on the server:
+  live/alpha/account.json and live/alpha/trades.csv. Tokens follow stocks_template.html / template.html.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,560&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  :root{
+    --page:#f9f9f7; --surface:#fcfcfb; --surface-2:#f2f1ec; --ink:#0b0b0b; --ink-2:#52514e; --muted:#898781;
+    --border:rgba(11,11,11,0.10); --hairline:#e1e0d9; --accent:#9c6b32;
+    --short:#e34948; --short-soft:#f8dedd; --long:#2a78d6; --long-soft:#dde8f8;
+    --ok:#1f8a5c; --ok-soft:#dcefe5; --warn:#a8690f; --warn-soft:#f6e9d3;
+    --display:"Fraunces", Georgia, serif; --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono:"IBM Plex Mono", ui-monospace, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+    color-scheme:dark; --page:#0d0d0d; --surface:#1a1a19; --surface-2:#232321; --ink:#ffffff; --ink-2:#c3c2b7;
+    --muted:#8f8d86; --border:rgba(255,255,255,0.12); --hairline:#2c2c2a; --accent:#d3a869;
+    --short:#e66767; --short-soft:rgba(230,103,103,0.16); --long:#3987e5; --long-soft:rgba(57,135,229,0.16);
+    --ok:#3fb37f; --ok-soft:rgba(63,179,127,0.15); --warn:#d9a24a; --warn-soft:rgba(217,162,74,0.16); } }
+  :root[data-theme="dark"]{
+    color-scheme:dark; --page:#0d0d0d; --surface:#1a1a19; --surface-2:#232321; --ink:#ffffff; --ink-2:#c3c2b7;
+    --muted:#8f8d86; --border:rgba(255,255,255,0.12); --hairline:#2c2c2a; --accent:#d3a869;
+    --short:#e66767; --short-soft:rgba(230,103,103,0.16); --long:#3987e5; --long-soft:rgba(57,135,229,0.16);
+    --ok:#3fb37f; --ok-soft:rgba(63,179,127,0.15); --warn:#d9a24a; --warn-soft:rgba(217,162,74,0.16); }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--page); color:var(--ink); font-family:var(--sans);
+    padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px));
+    padding-block:40px 64px; }
+  .wrap{ max-width:1180px; margin:0 auto; display:flex; flex-direction:column; gap:30px; }
+  .eyebrow{ font-family:var(--mono); font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--accent);
+    font-weight:600; display:flex; align-items:center; gap:10px; }
+  .eyebrow::before{ content:""; width:7px; height:7px; border-radius:50%; background:var(--accent); }
+  h1{ font-family:var(--display); font-weight:560; font-size:clamp(30px,5vw,44px); line-height:1.08; margin:12px 0 8px; }
+  h2{ font-family:var(--display); font-weight:560; font-size:23px; margin:0 0 4px; }
+  .dek{ font-size:15.5px; line-height:1.6; color:var(--ink-2); max-width:70ch; margin:0; }
+  .sub{ font-size:13.5px; color:var(--muted); margin:0 0 12px; line-height:1.5; max-width:80ch; }
+  .strip{ display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:12px; }
+  .kpi{ border:1px solid var(--border); border-radius:8px; background:var(--surface); padding:12px 14px; display:flex; flex-direction:column; gap:4px; }
+  .kpi span{ font-size:11.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  .kpi b{ font-family:var(--mono); font-size:21px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .kpi small{ font-size:12px; color:var(--muted); }
+  .bar{ height:6px; border-radius:3px; background:var(--surface-2); overflow:hidden; margin-top:4px; }
+  .bar i{ display:block; height:100%; background:var(--ok); }
+  .warn{ border:1px solid var(--warn); background:var(--warn-soft); color:var(--ink); border-radius:8px; padding:12px 14px;
+    display:flex; flex-direction:column; gap:6px; font-size:14px; }
+  .warn b{ color:var(--warn); }
+  .tbl{ overflow-x:auto; border:1px solid var(--border); border-radius:6px; background:var(--surface); }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; }
+  th{ text-align:left; font-weight:600; font-size:11.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted);
+    padding:9px 8px; border-bottom:1px solid var(--hairline); background:var(--surface-2); white-space:nowrap; }
+  td{ padding:9px 8px; border-bottom:1px solid var(--hairline); vertical-align:top; }
+  tr:last-child td{ border-bottom:0; }
+  td.num{ font-family:var(--mono); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .mk{ font-weight:700; white-space:nowrap; }
+  .pill{ display:inline-block; padding:1px 8px; border-radius:999px; font:600 11.5px var(--mono); letter-spacing:.04em; white-space:nowrap; }
+  .p-buy{ background:var(--long-soft); color:var(--long); } .p-sell{ background:var(--short-soft); color:var(--short); }
+  .p-ok{ background:var(--ok-soft); color:var(--ok); } .p-warn{ background:var(--warn-soft); color:var(--warn); }
+  .p-mute{ background:var(--surface-2); color:var(--muted); }
+  .pos{ color:var(--ok); } .neg{ color:var(--short); }
+  .empty{ padding:14px; color:var(--muted); font-size:14px; }
+  .cols{ display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:16px; }
+  .card{ border:1px solid var(--border); border-radius:8px; background:var(--surface); padding:16px; font-size:14px; line-height:1.6; color:var(--ink-2); }
+  .card h3{ font-family:var(--display); font-weight:560; font-size:19px; margin:0 0 8px; color:var(--ink); }
+  .card ul{ margin:0; padding-left:18px; }
+  code{ font-family:var(--mono); font-size:12.5px; background:var(--surface-2); padding:1px 5px; border-radius:4px; }
+  .foot{ font-size:12.5px; color:var(--muted); }
+  .tabs{ display:flex; gap:6px; border-bottom:1px solid var(--hairline); }
+  .tabs a{ padding:8px 14px; font:600 13.5px var(--sans); color:var(--muted); text-decoration:none; border-bottom:2px solid transparent; margin-bottom:-1px; }
+  .tabs a.on{ color:var(--ink); border-bottom-color:var(--accent); }
+  .tabs a.home{ margin-left:auto; font-weight:500; color:var(--muted); }
+</style>
+<div class="wrap" id="app"><div class="empty">Loading ...</div></div>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const usd = (v, sign) => v == null ? "–" : (sign && v > 0 ? "+" : "") + (v < 0 ? "-" : "") + "$" + Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: 0 });
+const r2 = (v) => v == null ? "–" : (v > 0 ? "+" : "") + Number(v).toFixed(2) + "R";
+const cls = (v) => v == null ? "" : v > 0 ? "pos" : v < 0 ? "neg" : "";
+const dirPill = (d) => { const b = d === 1 || String(d).toUpperCase() === "BUY"; return `<span class="pill ${b ? "p-buy" : "p-sell"}">${b ? "BUY" : "SELL"}</span>`; };
+const PH = { not_started: "Not started", phase1: "Phase 1", phase2: "Phase 2", qualified: "Qualified", breached: "Breached" };
+
+function renderSwing(D) {
+  const A = D.account, S = D.state, P = D.plan, R = D.rules;
+  const kpi = (lab, val, small, extra = "") => `<div class="kpi"><span>${lab}</span><b class="${extra}">${val}</b>${small ? `<small>${small}</small>` : ""}</div>`;
+  const prog = S.progress_pct != null ? `<div class="bar"><i style="width:${Math.max(0, Math.min(100, S.progress_pct))}%"></i></div>` : "";
+  let h = `<header>
+    <div class="eyebrow">Alpha Swing · real account · Seasonal S/D A + B</div>
+    <h1>${esc(A.name)}${A.account_id ? " · " + esc(A.account_id) : ""}</h1>
+    <p class="dek">${PH[S.status] || esc(S.status)}${S.phase_start ? " since " + esc(S.phase_start) : ""}. Plan: A and B setups only,
+    ${P.risk_pct}% risk (${usd(P.risk_usd)}) per trade × 1/(1 + open trades with the same currency exposure), the setup's stop and target,
+    and ${esc(P.trail)}. Open P&amp;L is estimated from the daily close; the broker's figure is the truth.</p>
+  </header>`;
+  h += `<section class="strip">
+    ${kpi("Status", PH[S.status] || esc(S.status), S.status.startsWith("phase") ? `${S.trading_days} of ${S.min_days}+ trading days` : "")}
+    ${kpi("Balance", usd(S.balance), `realised ${usd(S.realised, true)}`)}
+    ${kpi("Equity (est.)", usd(S.equity_est), `open ${usd(S.open_usd, true)}`, cls(S.open_usd))}
+    ${S.target_usd ? kpi("To target", usd(S.to_target_usd), `${S.progress_pct}% of ${usd(S.target_usd)}${prog}`) : ""}
+    ${kpi("Room to floor", usd(S.room_to_floor), `floor ${usd(S.floor)} (10% static)`, S.room_to_floor < 2 * P.risk_usd ? "neg" : "")}
+    ${kpi("Daily headroom", usd(S.daily_headroom), `limit ${usd(S.daily_limit_usd)} from the day's start balance`)}
+    ${kpi("If all stops hit", usd(S.if_all_stops_hit, true), `${S.open_trades} open, ${usd(S.open_stop_risk)} still at risk`, cls(S.if_all_stops_hit))}
+    ${kpi("Days since a trade", S.days_since_trade ?? "–", `account closed after ${S.inactive_limit}`, S.days_since_trade >= 21 ? "neg" : "")}
+  </section>`;
+  if (S.payout) {
+    const p = S.payout;
+    h += `<section class="strip">
+      ${kpi("Profit since payout", usd(p.profit_since, true), `minimum ${usd(p.min_usd)}`)}
+      ${kpi("Best day share", p.best_day_share == null ? "–" : Math.round(100 * p.best_day_share) + "%", "must be ≤ 40%", p.best_day_share > 0.4 ? "neg" : "")}
+      ${kpi("Payout", p.eligible ? "Eligible" : "Not yet", `your 80%: ${usd(p.share_usd)}`, p.eligible ? "pos" : "")}
+      ${kpi("Paid so far", usd(p.paid), "")}
+    </section>`;
+  }
+  if (D.warnings.length) h += `<section class="warn">${D.warnings.map((w) => `<div><b>!</b> ${esc(w)}</div>`).join("")}</section>`;
+
+  // next A / B setups
+  h += `<section><h2>Next A / B setups, sized for this account</h2>
+    <p class="sub">From the live rule's scan (${esc(D.setups_generated || "–")}, bars to ${esc(D.newest_bar || "–")}). Limit at the entry, stop and target as listed.
+    Lots are for standard FX lots (100,000 units); metals, oil and indices: use the risk $ and stop distance in TradeLocker's calculator.
+    "Daily" checks the new risk against the daily limit if every open stop were hit the same day.</p>`;
+  if (!D.next.length) h += `<div class="tbl"><div class="empty">No A or B setup in the scan right now.</div></div>`;
+  else h += `<div class="tbl"><table><thead><tr><th>Market</th><th>Dir</th><th>Grade</th><th>Status</th><th>Entry</th><th>Stop</th><th>Target</th>
+    <th>Same exp. open</th><th>Risk $</th><th>Lots</th><th>Stop dist.</th><th>Daily</th></tr></thead><tbody>${D.next.map((n) => `<tr>
+      <td class="mk">${esc(n.market)}</td><td>${dirPill(n.dir)}</td><td><span class="pill ${n.rating === "A" ? "p-ok" : "p-mute"}">${n.rating}</span></td>
+      <td>${esc(n.status)}</td><td class="num">${n.entry}</td><td class="num">${n.stop}</td><td class="num">${n.target ?? "–"}${n.target_R ? ` <span class="foot">(${n.target_R}R)</span>` : ""}</td>
+      <td class="num">${n.same_exposure_open}</td><td class="num">${usd(n.risk_usd)}</td><td class="num">${n.lots ?? "–"}</td><td class="num">${n.stop_dist}</td>
+      <td>${n.daily_ok ? '<span class="pill p-ok">ok</span>' : '<span class="pill p-warn">reduce</span>'}</td></tr>`).join("")}</tbody></table></div>`;
+  h += `</section>`;
+
+  // open positions
+  h += `<section><h2>Open positions</h2><p class="sub">Marked at the newest daily close. "Trail" is the 3 ATR stop once the trade has touched +2R; move the broker stop when it is tighter, and write it in <code>stop_now</code>.</p>`;
+  if (!D.open.length) h += `<div class="tbl"><div class="empty">No open positions.</div></div>`;
+  else h += `<div class="tbl"><table><thead><tr><th>Market</th><th>Dir</th><th>Opened</th><th>Entry</th><th>Stop (1R)</th><th>Stop now</th><th>Target</th>
+    <th>Lots</th><th>Risk $</th><th>Close</th><th>Open R</th><th>Open $</th><th>Best R</th><th>Trail</th></tr></thead><tbody>${D.open.map((t) => `<tr>
+      <td class="mk">${esc(t.market)}</td><td>${dirPill(t.dir)}</td><td class="num">${esc(t.open_date)}</td><td class="num">${esc(t.entry)}</td>
+      <td class="num">${esc(t.stop)}</td><td class="num">${esc(t.stop_now || "–")}</td><td class="num">${esc(t.target)}</td><td class="num">${esc(t.lots)}</td>
+      <td class="num">${usd(Number(t.risk_usd))}</td><td class="num">${t.close ?? "–"}</td><td class="num ${cls(t.open_R)}">${r2(t.open_R)}</td>
+      <td class="num ${cls(t.open_usd)}">${usd(t.open_usd, true)}</td><td class="num">${r2(t.best_R)}</td>
+      <td class="num">${t.trail != null ? (t.trail_active ? `<span class="pill p-warn">move to ${t.trail}</span>` : t.trail) : "–"}</td></tr>`).join("")}</tbody></table></div>`;
+  h += `</section>`;
+
+  // closed diary
+  const tot = D.closed.reduce((a, t) => a + (t.pnl || 0), 0), totR = D.closed.reduce((a, t) => a + (t.R || 0), 0);
+  const wins = D.closed.filter((t) => (t.pnl || 0) > 0).length;
+  h += `<section><h2>Trade diary</h2><p class="sub">${D.closed.length} closed, ${wins} winners, ${usd(tot, true)} (${r2(totR)}). P&amp;L is the broker's, swaps included.
+    "Paper R" is the same setup in the live rule's paper diary, when <code>setup_id</code> is filled - the gap shows fills, skips and costs.</p>`;
+  if (!D.closed.length) h += `<div class="tbl"><div class="empty">No closed trades yet.</div></div>`;
+  else h += `<div class="tbl"><table><thead><tr><th>Market</th><th>Dir</th><th>Phase</th><th>Opened</th><th>Closed</th><th>Entry</th><th>Exit</th><th>Lots</th>
+    <th>Risk $</th><th>P&amp;L</th><th>R</th><th>Paper R</th><th>Exit</th><th>Notes</th></tr></thead><tbody>${D.closed.slice().reverse().map((t) => `<tr>
+      <td class="mk">${esc(t.market)}</td><td>${dirPill(t.dir)}</td><td>${esc(PH[t.phase] || t.phase)}</td><td class="num">${esc(t.open_date)}</td><td class="num">${esc(t.close_date)}</td>
+      <td class="num">${esc(t.entry)}</td><td class="num">${esc(t.exit)}</td><td class="num">${esc(t.lots)}</td><td class="num">${usd(Number(t.risk_usd))}</td>
+      <td class="num ${cls(t.pnl)}">${usd(t.pnl, true)}</td><td class="num ${cls(t.R)}">${r2(t.R)}</td><td class="num ${cls(t.paper_R)}">${r2(t.paper_R)}</td>
+      <td>${esc(t.exit_reason)}</td><td class="foot">${esc(t.notes)}</td></tr>`).join("")}</tbody></table></div>`;
+  h += `</section>`;
+
+  // paper shadow + plan / rules
+  const ab = D.paper && D.paper.account_ab;
+  h += `<section class="cols">
+    <div class="card"><h3>Paper A + B shadow</h3>${ab ? `<ul>
+      <li>Since ${esc(ab.since)}: ${ab.closed} closed, ${ab.wins} winners, ${r2(ab.total_R)}</li>
+      <li>Balance ${usd(ab.balance)} (${ab.return_pct > 0 ? "+" : ""}${ab.return_pct}%), max drawdown ${ab.max_dd_pct}%</li>
+      <li>${ab.open_trades} open, ${usd(ab.open_risk)} at risk (paper sizing ${ab.risk_pct}%)</li></ul>
+      <p class="foot">The live rule's own record of A + B trades on paper. The real account should track it; a big gap means missed or different fills.</p>` : "<p>Not in the scan output.</p>"}</div>
+    <div class="card"><h3>Alpha Swing rules</h3><ul>
+      <li>Phase 1 +${100 * R.targets.phase1}%, phase 2 +${100 * R.targets.phase2}%, at least ${R.min_days} trading days each, no time limit</li>
+      <li>Max loss ${100 * R.max_loss}% static (floor ${usd(A.size * (1 - R.max_loss))}); daily loss ${100 * R.daily_loss}% from the day's start balance, open losses count</li>
+      <li>Qualified: open loss on one asset ≥ ${100 * R.asset_max}% breaches; max ${R.lot_cap} lots; keep lot sizes steady (gambling rule)</li>
+      <li>Payouts on demand: ≥ ${100 * R.payout_min}% profit, no day &gt; ${100 * R.best_day}% of it; ${100 * R.split}% split</li>
+      <li>No trade for ${R.inactive_days} days closes the account; weekend holds allowed</li></ul></div>
+    <div class="card"><h3>How to update</h3><ul>
+      <li>Trades: <code>~/trading/strategy-lab/strategies/weekly_sd_zones/live/alpha/trades.csv</code> - one row per position; <code>stop</code> = initial stop (1R), <code>stop_now</code> = current broker stop; close a row with close_date, exit, pnl_usd, exit_reason</li>
+      <li>Account: <code>live/alpha/account.json</code> - status (phase1 / phase2 / qualified / breached), phase_start, account_id, payouts</li>
+      <li>Rebuilt every morning run; by hand: <code>python prop_account.py</code></li></ul></div>
+  </section>`;
+  h += `<p class="foot">Generated ${esc(D.generated)}. Research: exp87 (exits), exp88 (sizing on a prop account), exp89 (Alpha Swing at $40) in weekly_sd_zones/RESULTS.md.</p>`;
+  return h;
+}
+
+function renderOps(O) {
+  const A = O.account, S = O.state, R = O.rules;
+  const kpi = (lab, val, small, extra = "") => `<div class="kpi"><span>${lab}</span><b class="${extra}">${val}</b>${small ? `<small>${small}</small>` : ""}</div>`;
+  const prog = `<div class="bar"><i style="width:${Math.max(0, Math.min(100, S.progress_pct))}%"></i></div>`;
+  const ST = { evaluation: "Evaluation", passed: "Passed", funded: "Funded", breached: "Breached" };
+  const bas = Object.entries(A.basis).map(([m, b]) => `${m} ${b.value} (${b.date})`).join(", ");
+  let h = `<header>
+    <div class="eyebrow">Ops 001 · one step · OHZ A + B day trades on CFDs</div>
+    <h1>${esc(A.name)}${A.account_id ? " · " + esc(A.account_id) : ""}</h1>
+    <p class="dek">${ST[S.status] || esc(S.status)} since ${esc(A.start)}. Plan: opening-hour zones A and B only (C skipped),
+    risk A ${A.risk_pct.A}% (${usd(A.size * A.risk_pct.A / 100)}) and B ${A.risk_pct.B}% (${usd(A.size * A.risk_pct.B / 100)}) per trade,
+    the zone's limit, stop and 2R target converted from futures with the futures − CFD basis; no new trade after −${usd(S.day_stop)} on the day
+    or when the next stop would take the day to −1%; flat by 15:55 New York.</p>
+  </header>`;
+  h += `<section class="strip">
+    ${kpi("Status", ST[S.status] || esc(S.status), `${S.trading_days} trading days`)}
+    ${kpi("Balance", usd(S.balance), `realised ${usd(S.realised, true)}`, cls(S.realised))}
+    ${kpi("To target", usd(S.to_target), `${S.progress_pct}% of +${usd(S.target - A.size)}${prog}`)}
+    ${kpi("Room to floor", usd(S.room_to_floor), `floor ${usd(S.floor)} (3% trailing, end of day)`, S.room_to_floor < 1000 ? "neg" : "")}
+    ${kpi("Daily limit", usd(S.daily_limit), `own day stop ${usd(S.day_stop)}`)}
+    ${kpi("Closed trades", S.trades_closed, `${S.wins} winners, ${r2(S.total_R)}`, cls(S.total_R))}
+  </section>`;
+  if (O.warnings.length) h += `<section class="warn">${O.warnings.map((w) => `<div><b>!</b> ${esc(w)}</div>`).join("")}</section>`;
+
+  const tr = O.next.filter((n) => n.trade), sk = O.next.filter((n) => !n.trade);
+  h += `<section><h2>Orders for ${esc(S.next_session)}</h2>
+    <p class="sub">From the OHZ page's scan (${esc(O.zones_generated || "–")}), futures levels minus the basis (${esc(bas)}).
+    Orders 08:00–11:00 New York (15:00–18:00 Helsinki). Before placing: compare futures and CFD prices again and shift all three levels
+    if the difference has moved. Lots = risk $ / (stop distance × ${esc(JSON.stringify(A.usd_per_point))} $ per point per lot), rounded down.
+    Friday-zone B was −0.25R and congested B −0.10R in the backtest (tags, not rules).</p>`;
+  const row = (n) => `<tr><td class="mk">${esc(n.market)}</td><td>${dirPill(n.dir)}</td>
+      <td><span class="pill ${n.grade === "A" ? "p-ok" : n.grade === "B" ? "p-mute" : "p-warn"}">${n.grade}</span></td>
+      <td class="num">${n.entry}</td><td class="num">${n.stop}</td><td class="num">${n.target}</td><td class="num">${esc(n.zone)}</td>
+      <td class="num">${n.risk_pts}</td><td class="num">${n.risk_usd ? usd(n.risk_usd) : "–"}</td><td class="num">${n.lots ?? "skip"}</td>
+      <td class="num">${n.dist_pts ?? "–"}</td><td class="foot">${esc(n.tags)}</td></tr>`;
+  const head = `<thead><tr><th>Market</th><th>Dir</th><th>Grade</th><th>Limit</th><th>Stop</th><th>Target</th><th>Zone</th>
+    <th>Risk pts</th><th>Risk $</th><th>Lots</th><th>Away (fut. pts)</th><th>Tags</th></tr></thead>`;
+  h += tr.length ? `<div class="tbl"><table>${head}<tbody>${tr.map(row).join("")}</tbody></table></div>`
+                 : `<div class="tbl"><div class="empty">No A or B zone armed for the next session.</div></div>`;
+  if (sk.length) h += `<p class="sub" style="margin-top:12px">C grades (not traded):</p><div class="tbl"><table>${head}<tbody>${sk.map(row).join("")}</tbody></table></div>`;
+  h += `</section>`;
+
+  const SP = { planned: "p-mute", filled: "p-warn", closed: "p-ok", cancelled: "p-mute", not_filled: "p-mute" };
+  h += `<section><h2>Trade log</h2><p class="sub">Every planned order and trade. P&amp;L is the broker's (fees included); R = P&amp;L / planned risk.</p>`;
+  if (!O.log.length) h += `<div class="tbl"><div class="empty">Nothing logged yet.</div></div>`;
+  else h += `<div class="tbl"><table><thead><tr><th>Session</th><th>Market</th><th>Dir</th><th>Grade</th><th>Limit</th><th>Stop</th><th>Target</th>
+    <th>Lots</th><th>Risk $</th><th>Status</th><th>Fill</th><th>Exit</th><th>P&amp;L</th><th>R</th><th>Notes</th></tr></thead><tbody>${O.log.slice().reverse().map((t) => `<tr>
+      <td class="num">${esc(t.session)}</td><td class="mk">${esc(t.market)}</td><td>${dirPill(t.dir)}</td><td>${esc(t.grade)}</td>
+      <td class="num">${esc(t.entry)}</td><td class="num">${esc(t.stop)}</td><td class="num">${esc(t.target)}</td><td class="num">${esc(t.lots)}</td>
+      <td class="num">${usd(Number(t.risk_usd))}</td><td><span class="pill ${SP[t.status] || "p-mute"}">${esc(t.status)}</span></td>
+      <td class="num">${esc(t.fill_time || "–")}</td><td class="num">${esc(t.exit || "–")}${t.close_time ? `<br><span class="foot">${esc(t.close_time)}</span>` : ""}</td>
+      <td class="num ${cls(Number(t.pnl_usd))}">${t.pnl_usd ? usd(Number(t.pnl_usd), true) : "–"}</td><td class="num ${cls(t.R)}">${r2(t.R)}</td>
+      <td class="foot">${esc([t.tags, t.exit_reason, t.notes].filter(Boolean).join(" · "))}</td></tr>`).join("")}</tbody></table></div>`;
+  h += `</section>`;
+
+  h += `<section class="cols">
+    <div class="card"><h3>Ops 001 rules (as simulated)</h3><ul>
+      <li>One step: +${100 * R.target}% (${usd(A.size * R.target)}) to pass, no minimum days</li>
+      <li>Daily loss ${100 * R.daily_loss}% of the day's start balance</li>
+      <li>Max loss ${usd(R.max_loss_usd)} trailing on the end-of-day balance, stops trailing at the start balance</li>
+      <li>Funded: no positions past the daily close - day trades only</li></ul>
+      <p class="foot">From the Ops 001 page; check the firm's terms for the exact wording.</p></div>
+    <div class="card"><h3>Simulation</h3><ul>
+      <li>OHZ A + B 2021–2026 as day trades, A 0.33% / B 0.25% with the day stop: about 94% pass, median ~25 trading days with a trade (about 7–8 months)</li>
+      <li>0.5% risk or more fails often: two stops in a day hit the 1% limit</li>
+      <li>Grades and the zone rule were built on the same data - the real edge is probably smaller</li></ul>
+      <p class="foot">research/prop/ops001_ohz_sim.py, ops001_grade_sizing.py</p></div>
+    <div class="card"><h3>How to update</h3><ul>
+      <li>Log: <code>~/trading/strategy-lab/strategies/globex-trap/live/ops001/trades.csv</code> - set status filled / closed / cancelled / not_filled; closed rows need exit, close_time, pnl_usd</li>
+      <li>Account: <code>live/ops001/account.json</code> - basis (futures − CFD, with its date), usd_per_point, status, account_id</li>
+      <li>Rebuilt every morning run; by hand: <code>python strategies/globex-trap/prop_ops001.py</code></li></ul></div>
+  </section>`;
+  h += `<p class="foot">Generated ${esc(O.generated)}.</p>`;
+  return h;
+}
+
+const get = (f) => fetch(f, { cache: "no-store" }).then((r) => r.ok ? r.json() : null).catch(() => null);
+Promise.all([get("prop.json"), get("ops.json")]).then(([D, O]) => {
+  const tabs = [["swing", "Alpha Swing 10k", D, renderSwing], ["ops", "Ops 001 100K", O, renderOps]].filter((t) => t[2]);
+  if (!tabs.length) { $("#app").innerHTML = `<div class="empty">Could not load prop.json / ops.json.</div>`; return; }
+  const show = () => {
+    const k = (location.hash || "#" + tabs[0][0]).slice(1), t = tabs.find((x) => x[0] === k) || tabs[0];
+    let body;
+    try { body = t[3](t[2]); } catch (e) { body = `<div class="empty">Could not render: ${esc(e.message)}</div>`; }
+    $("#app").innerHTML = `<nav class="tabs">${tabs.map((x) => `<a href="#${x[0]}" class="${x === t ? "on" : ""}">${esc(x[1])}</a>`).join("")}<a class="home" href="../">&larr; Strategy pages</a></nav>` + body;
+  };
+  window.addEventListener("hashchange", show); show();
+});
+</script>

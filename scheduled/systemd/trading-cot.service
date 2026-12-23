@@ -1,0 +1,9 @@
+[Unit]
+Description=COT Extremes Board weekly refresh (CFTC data, seasonality, tailnet page)
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=TZ=Europe/Helsinki
+ExecStart=%h/trading/scheduled/cot_weekly.sh
+TimeoutStartSec=2h

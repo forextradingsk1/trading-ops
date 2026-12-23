@@ -1,0 +1,10 @@
+[Unit]
+Description=Crypto continuation paper tracker (BTC / ETH 1h, Telegram primed / near / taken / closed)
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=TZ=Europe/Helsinki
+WorkingDirectory=%h/trading/strategy-lab/strategies/crypto_positioning
+ExecStart=%h/trading/.venv/bin/python %h/trading/strategy-lab/strategies/crypto_positioning/live_cont.py
+TimeoutStartSec=5min

@@ -1,0 +1,9 @@
+[Unit]
+Description=GEX levels, weekdays 09:05 New York time (after the overnight open-interest update, before the RTH open)
+
+[Timer]
+OnCalendar=Mon..Fri 09:05 America/New_York
+Persistent=false
+
+[Install]
+WantedBy=timers.target

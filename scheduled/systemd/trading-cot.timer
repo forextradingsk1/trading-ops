@@ -1,0 +1,9 @@
+[Unit]
+Description=COT Extremes Board weekly refresh, Saturdays 09:30 Finnish time (after Friday's CFTC release)
+
+[Timer]
+OnCalendar=Sat 09:30 Europe/Helsinki
+Persistent=true
+
+[Install]
+WantedBy=timers.target

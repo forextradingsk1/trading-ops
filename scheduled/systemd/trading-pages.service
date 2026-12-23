@@ -1,0 +1,11 @@
+[Unit]
+Description=Paper strategy pages on the Tailscale IP only (http://100.127.25.13:8445/)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 -m http.server 8445 --bind 100.127.25.13 --directory %h/trading/pages
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=default.target

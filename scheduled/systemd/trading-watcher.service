@@ -1,0 +1,10 @@
+[Unit]
+Description=Paper strategies 15-minute price watcher (Telegram alerts, gold tracker)
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=TZ=Europe/Helsinki
+WorkingDirectory=%h/trading
+ExecStart=%h/trading/.venv/bin/python %h/trading/scheduled/price_watcher.py
+TimeoutStartSec=12min

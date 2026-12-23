@@ -1,0 +1,7 @@
+[Unit]
+Description=Order-flow page: past NQ sessions from the downloaded ticks (strategy-lab/strategies/orderflow/build_history.py)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/trading/strategy-lab
+ExecStart=%h/trading/.venv/bin/python -u strategies/orderflow/build_history.py

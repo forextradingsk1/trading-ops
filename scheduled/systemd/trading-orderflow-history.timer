@@ -1,0 +1,9 @@
+[Unit]
+Description=Daily rebuild of past order-flow sessions (new overnight ticks)
+
+[Timer]
+OnCalendar=*-*-* 06:40
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=GEX levels for the order-flow pages (SPX -> ES, QQQ -> NQ option open interest, IB delayed data)
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/trading/strategy-lab
+Environment=IB_DATA_PORT=4005
+Environment=GEX_CLIENT_ID=92
+ExecStart=%h/trading/.venv/bin/python -u strategies/orderflow/gex_snapshot.py
+TimeoutStartSec=1800

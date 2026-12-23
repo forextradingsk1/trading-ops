@@ -1,0 +1,340 @@
+<meta charset="utf-8">
+<title>Gold FVG Tracker</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<!--
+  Template for the gold 4h FVG paper tracker (gold-fvg skill). Everything is rendered from gold.json
+  (= strategy-lab/strategies/trend4h/live/latest.json, published alongside as a file). Edit only the RUN_NOTE
+  paragraph per run. Same palette, fonts and chart library as the Opening Hour and Seasonal S/D pages.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,440;9..144,560;9..144,640&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  /* layout: one column - headline + strip, run note, 4h chart with the trend line, live gaps, open trade, diary, rules */
+  :root{
+    --page:#f9f9f7; --surface:#fcfcfb; --surface-2:#f2f1ec; --ink:#0b0b0b; --ink-2:#52514e; --muted:#898781;
+    --border:rgba(11,11,11,0.10); --hairline:#e1e0d9; --accent:#9c6b32; --gold:#b8860b; --gold-soft:rgba(184,134,11,0.13);
+    --short:#e34948; --short-soft:#f8dedd; --long:#2a78d6; --long-soft:#dde8f8;
+    --ok:#1f8a5c; --ok-soft:#dcefe5; --warn:#a8690f; --warn-soft:#f6e9d3;
+    --candle-up:#26a69a; --candle-down:#ef5350;
+    --display:"Fraunces", Georgia, serif; --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono:"IBM Plex Mono", ui-monospace, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+    color-scheme:dark; --page:#0d0d0d; --surface:#1a1a19; --surface-2:#232321; --ink:#ffffff; --ink-2:#c3c2b7;
+    --muted:#8f8d86; --border:rgba(255,255,255,0.12); --hairline:#2c2c2a; --accent:#d3a869; --gold:#e0b44c; --gold-soft:rgba(224,180,76,0.16);
+    --short:#e66767; --short-soft:rgba(230,103,103,0.16); --long:#3987e5; --long-soft:rgba(57,135,229,0.16);
+    --ok:#3fb37f; --ok-soft:rgba(63,179,127,0.15); --warn:#d9a24a; --warn-soft:rgba(217,162,74,0.16); } }
+  :root[data-theme="dark"]{
+    color-scheme:dark; --page:#0d0d0d; --surface:#1a1a19; --surface-2:#232321; --ink:#ffffff; --ink-2:#c3c2b7;
+    --muted:#8f8d86; --border:rgba(255,255,255,0.12); --hairline:#2c2c2a; --accent:#d3a869; --gold:#e0b44c; --gold-soft:rgba(224,180,76,0.16);
+    --short:#e66767; --short-soft:rgba(230,103,103,0.16); --long:#3987e5; --long-soft:rgba(57,135,229,0.16);
+    --ok:#3fb37f; --ok-soft:rgba(63,179,127,0.15); --warn:#d9a24a; --warn-soft:rgba(217,162,74,0.16); }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--page); color:var(--ink); font-family:var(--sans);
+    padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px));
+    padding-block:40px 64px; }
+  .wrap{ max-width:1100px; margin:0 auto; display:flex; flex-direction:column; gap:30px; }
+  .eyebrow{ font-family:var(--mono); font-size:12px; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--gold); font-weight:600; display:flex; align-items:center; gap:10px; }
+  .eyebrow::before{ content:""; width:7px; height:7px; border-radius:50%; background:var(--gold); }
+  h1{ font-family:var(--display); font-weight:560; font-size:clamp(30px,5vw,44px); line-height:1.08;
+    letter-spacing:-.01em; margin:12px 0 8px; text-wrap:balance; }
+  h2{ font-family:var(--display); font-weight:560; font-size:23px; margin:0 0 4px; text-wrap:balance; }
+  .dek{ font-size:15.5px; line-height:1.6; color:var(--ink-2); max-width:68ch; margin:0; }
+  .sub{ font-size:13.5px; color:var(--muted); margin:0 0 12px; line-height:1.5; max-width:75ch; }
+  .strip{ display:flex; flex-wrap:wrap; gap:8px 22px; margin-top:18px; padding:12px 0; border-block:1px solid var(--hairline); }
+  .strip div{ display:flex; flex-direction:column; gap:2px; min-width:92px; }
+  .strip b{ font-family:var(--mono); font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .strip span{ font-size:11.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  .up{ color:var(--long); } .dn{ color:var(--short); }
+  .tbl{ overflow-x:auto; border:1px solid var(--border); border-radius:6px; background:var(--surface); }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; }
+  th{ text-align:left; font-weight:600; font-size:11.5px; letter-spacing:.06em; text-transform:uppercase;
+    color:var(--muted); padding:9px 10px; border-bottom:1px solid var(--hairline); background:var(--surface-2); white-space:nowrap; }
+  td{ padding:9px 10px; border-bottom:1px solid var(--hairline); vertical-align:top; }
+  tr:last-child td{ border-bottom:0; }
+  td.num{ font-family:var(--mono); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .pill{ display:inline-block; padding:1px 8px; border-radius:999px; font:600 11.5px var(--mono); letter-spacing:.04em; white-space:nowrap; }
+  .p-buy{ background:var(--long-soft); color:var(--long); } .p-sell{ background:var(--short-soft); color:var(--short); }
+  .p-ok{ background:var(--ok-soft); color:var(--ok); } .p-warn{ background:var(--warn-soft); color:var(--warn); }
+  .p-mute{ background:var(--surface-2); color:var(--muted); } .p-gold{ background:var(--gold-soft); color:var(--gold); }
+  .small{ font-size:12.5px; color:var(--muted); }
+  .card{ border:1px solid var(--border); border-radius:8px; background:var(--surface); padding:16px; display:flex; flex-direction:column; gap:10px; }
+  .card-head{ display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 16px; align-items:baseline; }
+  .card-head h3{ font-family:var(--display); font-weight:560; font-size:20px; margin:0; }
+  #chart{ width:100%; height:420px; }
+  .legend{ display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12px; color:var(--muted); }
+  .legend i{ display:inline-block; width:18px; height:0; border-top:2px solid; vertical-align:middle; margin-right:5px; }
+  .note{ font-size:14.5px; line-height:1.6; color:var(--ink-2); max-width:72ch; margin:0; }
+  details{ border-bottom:1px solid var(--hairline); padding:10px 0; }
+  details:last-child{ border-bottom:0; }
+  summary{ cursor:pointer; display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; list-style:none; }
+  summary::-webkit-details-marker{ display:none; }
+  summary::before{ content:"▸"; color:var(--muted); font-size:12px; }
+  details[open] summary::before{ content:"▾"; }
+  summary:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  details p{ margin:8px 0 0 18px; font-size:13.5px; line-height:1.6; color:var(--ink-2); max-width:80ch; }
+  .tchart{ margin:10px 0 4px 18px; height:300px; }
+  .tlegend{ margin:4px 0 0 18px; font-size:12px; color:var(--muted); }
+  .diary{ border:1px solid var(--border); border-radius:6px; background:var(--surface); padding:4px 14px; }
+  .method{ font-size:13px; line-height:1.65; color:var(--ink-2); max-width:80ch; padding-left:20px; margin:0; }
+  .method li{ margin-bottom:4px; }
+  .err{ color:var(--short); font-family:var(--mono); font-size:13px; }
+  .empty{ padding:14px; font-size:13.5px; color:var(--muted); }
+  @media (max-width:560px){ #chart{ height:320px; } .strip div{ min-width:76px; } .tchart{ margin-left:0; } }
+</style>
+
+<div class="wrap">
+  <a href="../" style="display:inline-block;margin:0 0 12px;font-size:13.5px;color:inherit;opacity:.7;text-decoration:none">&larr; Strategy pages</a>
+  <header>
+    <div class="eyebrow">Gold futures · 4h fair value gaps · paper</div>
+    <h1 id="headline">Gold FVG tracker</h1>
+    <p class="dek">The 4h trend sets the side. Gaps left by the trend's candles are the areas to trade from: when
+      price comes back into one, a 15-minute sweep of the last swing and a close back inside is the entry.</p>
+    <div class="strip" id="strip"></div>
+  </header>
+
+  <section>
+    <p class="note" id="runnote">RUN_NOTE</p>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h3>4h trend</h3><span class="small" id="cdate"></span></div>
+    <div id="chart"></div>
+    <div class="legend">
+      <span><i style="border-color:var(--long)"></i>protected low (uptrend)</span>
+      <span><i style="border-color:var(--short)"></i>protected high (downtrend)</span>
+      <span><i style="border-color:var(--gold);border-top-style:dashed"></i>live gap edges</span>
+      <span>arrows: diary entries · 4h candles, New York time</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Live gaps</h2>
+    <p class="sub">With-trend 4h gaps that are still valid: not closed through, the trend unchanged, under 10 days old,
+      and no trade taken from them yet. The step column says what the 15-minute chart has to do next.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Side</th><th>Trend and size</th><th>Gap</th><th>Formed</th><th>Valid until</th><th>Step</th><th>Price vs gap</th><th>Stop buffer</th></tr></thead>
+      <tbody id="gaps"></tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Trade diary</h2>
+    <p class="sub" id="diarysub"></p>
+    <div class="card">
+      <div class="card-head"><h3>Paper account</h3><span class="small" id="acctnote"></span></div>
+      <div class="strip" id="acctstrip" style="margin-top:0"></div>
+      <div id="shadowbox" hidden>
+        <div class="card-head"><h3 style="font-size:16px">Shadow book: daily-with trades only</h3><span class="small" id="shadownote"></span></div>
+        <div class="strip" id="shadowstrip" style="margin-top:8px"></div>
+      </div>
+      <div id="shadow2box" hidden>
+        <div class="card-head"><h3 style="font-size:16px">Shadow book 2 (candidate rules): no small gaps against the weekly trend + 2x risk on break-and-retest</h3><span class="small" id="shadow2note"></span></div>
+        <div class="strip" id="shadow2strip" style="margin-top:8px"></div>
+      </div>
+      <div id="shadow3box" hidden>
+        <div class="card-head"><h3 style="font-size:16px">Shadow book 3: no breakeven step</h3><span class="small" id="shadow3note"></span></div>
+        <div class="strip" id="shadow3strip" style="margin-top:8px"></div>
+      </div>
+    </div>
+    <div class="diary" id="diary" style="margin-top:14px"></div>
+  </section>
+
+  <section>
+    <h2>Rules</h2>
+    <ul class="method" id="method"></ul>
+  </section>
+
+  <p class="small" id="foot"></p>
+</div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const px = (x) => x == null || x === "" ? "–" : Number(x).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const money = (x) => Number(x).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const side = (d) => d > 0 ? '<span class="pill p-buy">BUY</span>' : '<span class="pill p-sell">SELL</span>';
+  const when = (s) => s ? new Date(s.replace(" ", "T") + "Z").toLocaleString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : "–";
+  const day = (s) => s ? new Date(s.replace(" ", "T") + "Z").toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }) : "–";
+  const R = (x) => (x > 0 ? "+" : "") + Number(x).toFixed(2) + "R";
+  // tag only: daily EMA20 on the trade's side of the daily EMA50 when price reached the gap (the rule takes both)
+  const daily = (x) => x.daily_with == null ? "" : x.daily_with
+    ? '<span class="pill p-ok" title="daily EMA20 on the trade\'s side of the daily EMA50">daily with</span>'
+    : '<span class="pill p-warn" title="daily EMA20 against the trade: these trades made nothing in the backtest">daily against</span>';
+  // tags only: weekly trend (last finished weekly close vs its 20-week mean) and gap height in 4h ATRs
+  const weekly = (x) => x.weekly_with == null ? "" : x.weekly_with
+    ? '<span class="pill p-ok" title="last weekly close on the trade\'s side of its 20-week mean">weekly with</span>'
+    : '<span class="pill p-warn" title="last weekly close against the trade">weekly against</span>';
+  const small = (x) => x.big_gap
+    ? `<span class="pill p-gold" title="gap height ${x.gap_size} x ATR14(4h): the biggest gaps made most of the R in the backtest and ran furthest">BIG GAP · swing candidate</span>`
+    : x.skip2
+    ? '<span class="pill p-sell" title="small gap against the weekly trend: shadow book 2 skips it">small gap, skipped in book 2</span>'
+    : x.small_gap ? `<span class="pill p-mute" title="gap height ${x.gap_size} x ATR14(4h)">small gap</span>` : "";
+  const statusPill = (t) => ({ target: '<span class="pill p-ok">target</span>', stop: '<span class="pill p-sell">stop</span>',
+    breakeven: '<span class="pill p-mute">breakeven</span>', time: '<span class="pill p-warn">time</span>',
+    open: '<span class="pill p-gold">open</span>' })[t.status] || t.status;
+
+  function baseChart(el, h) {
+    const c = LightweightCharts.createChart(el, { width: el.clientWidth, height: h,
+      layout: { background: { type: "solid", color: css("--surface") }, textColor: css("--ink-2"), fontFamily: "IBM Plex Mono, monospace", fontSize: 11 },
+      grid: { vertLines: { color: css("--hairline") }, horzLines: { color: css("--hairline") } },
+      rightPriceScale: { borderColor: css("--hairline") }, timeScale: { borderColor: css("--hairline"), rightOffset: 4, timeVisible: true, secondsVisible: false },
+      localization: { locale: "en-US" },
+      handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+      handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: { time: true, price: true } } });
+    new ResizeObserver(() => c.applyOptions({ width: el.clientWidth })).observe(el);
+    const s = c.addCandlestickSeries({ upColor: css("--candle-up"), downColor: css("--candle-down"), borderVisible: false,
+      wickUpColor: css("--candle-up"), wickDownColor: css("--candle-down"), priceLineVisible: false, lastValueVisible: true,
+      priceFormat: { type: "price", precision: 1, minMove: 0.1 } });
+    return [c, s];
+  }
+
+  function chart4h(D) {
+    const el = $("chart");
+    const [c, s] = baseChart(el, el.clientHeight);
+    const C = D.chart4h.candles;
+    s.setData(C.map(([t, o, h, l, cl]) => ({ time: t, open: o, high: h, low: l, close: cl })));
+    // protected level: one line series, colored per point by the trend; a moved level starts a new segment
+    const lv = c.addLineSeries({ lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
+      lineType: LightweightCharts.LineType.WithSteps, autoscaleInfoProvider: () => null });   // candles set the scale
+    lv.setData(D.chart4h.level.map(([t, v, tr], i, a) => ({ time: t, value: v,
+      color: tr > 0 ? css("--long") : tr < 0 ? css("--short") : "transparent" })));
+    const LS = LightweightCharts.LineStyle;
+    for (const g of D.gaps) {
+      s.createPriceLine({ price: g.gap_low, color: css("--gold"), lineStyle: LS.Dashed, lineWidth: 1, axisLabelVisible: true });
+      s.createPriceLine({ price: g.gap_high, color: css("--gold"), lineStyle: LS.Dashed, lineWidth: 1, axisLabelVisible: true });
+    }
+    const t0 = C.length ? C[0][0] : 0;
+    const toBar = (s) => { const e = Math.floor(Date.parse(s.replace(" ", "T") + "Z") / 1000); let b = null;
+      for (const k of C) { if (k[0] <= e) b = k[0]; else break; } return b; };
+    const mk = [];
+    for (const t of D.trades) {
+      const b = toBar(t.entry_time);
+      if (b == null || b < t0) continue;
+      mk.push({ time: b, position: t.dir > 0 ? "belowBar" : "aboveBar", color: t.dir > 0 ? css("--long") : css("--short"),
+        shape: t.dir > 0 ? "arrowUp" : "arrowDown", text: t.id });
+    }
+    s.setMarkers(mk.sort((a, b) => a.time - b.time));
+    c.timeScale().setVisibleLogicalRange({ from: Math.max(0, C.length - 160), to: C.length - 1 + 4 });
+  }
+
+  function tradeChart(el, D, t) {
+    const ch = (D.trade_charts || {})[t.id];
+    if (!ch || !ch.bars.length) { el.outerHTML = '<p class="small">No chart for this trade in this run.</p>'; return; }
+    const [c, s] = baseChart(el, el.clientHeight);
+    const lv = [t.entry, t.stop, t.target], lo = Math.min(...lv), hi = Math.max(...lv);
+    s.applyOptions({ lastValueVisible: false, autoscaleInfoProvider: (orig) => { const r = orig(); if (!r || !r.priceRange) return r;
+      return { ...r, priceRange: { minValue: Math.min(r.priceRange.minValue, lo), maxValue: Math.max(r.priceRange.maxValue, hi) } }; } });
+    s.setData(ch.bars.map(([tm, o, h, l, cl]) => ({ time: tm, open: o, high: h, low: l, close: cl })));
+    const LS = LightweightCharts.LineStyle;
+    const add = (price, color, style, width = 1) => s.createPriceLine({ price, color, lineStyle: style, lineWidth: width, axisLabelVisible: true });
+    add(t.gap_low, css("--gold"), LS.Dotted); add(t.gap_high, css("--gold"), LS.Dotted);
+    add(t.stop, css("--short"), LS.Dashed, 2); add(t.target, css("--ok"), LS.Dashed, 2);
+    add(t.be_at, css("--muted"), LS.SparseDotted); add(t.entry, css("--accent"), LS.Solid, 2);
+    const mk = [{ time: ch.fill, position: t.dir > 0 ? "belowBar" : "aboveBar", color: css("--accent"),
+      shape: t.dir > 0 ? "arrowUp" : "arrowDown", text: "entry " + px(t.entry) }];
+    if (ch.exit != null) mk.push({ time: ch.exit, position: "aboveBar", color: t.status === "target" ? css("--ok") : t.status === "stop" ? css("--short") : css("--muted"), shape: "circle", text: t.status });
+    s.setMarkers(mk.sort((a, b) => a.time - b.time));
+    const iF = ch.bars.findIndex((b) => b[0] >= ch.fill);
+    c.timeScale().setVisibleLogicalRange({ from: Math.max(0, iF - 70), to: ch.bars.length - 1 + 4 });
+  }
+
+  function render(D) {
+    const up = D.trend > 0, A = D.account;
+    const open = D.trades.filter((t) => t.status === "open");
+    const touched = D.gaps.filter((g) => g.touched);
+    $("headline").textContent = open.length ? `Gold: ${open[0].dir > 0 ? "long" : "short"} trade open`
+      : touched.length ? `Gold: price is in a ${up ? "buy" : "sell"} gap`
+      : D.gaps.length ? `Gold: ${D.gaps.length} ${up ? "buy" : "sell"} gap${D.gaps.length > 1 ? "s" : ""} waiting`
+      : `Gold: 4h trend ${up ? "up" : "down"}, no live gap`;
+    $("strip").innerHTML = [
+      [`<span class="${up ? "up" : "dn"}">${up ? "UP" : "DOWN"}</span>`, "4h trend"],
+      [px(D.trend_level), up ? "protected low" : "protected high"],
+      [px(D.last), "last price"],
+      [D.gaps.length, "live gaps"],
+      [money(A.balance), "paper balance"],
+      [(A.ret_pct > 0 ? "+" : "") + A.ret_pct.toFixed(2) + "%", "return"],
+    ].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("");
+    $("cdate").textContent = `trend ${up ? "up" : "down"} since ${day(D.trend_since)} · data to ${when(D.data_to)} New York`;
+    chart4h(D);
+    $("gaps").innerHTML = D.gaps.length ? D.gaps.map((g) => `<tr>
+      <td>${side(g.dir)}${g.bos_gap ? ' <span class="pill p-gold" title="formed by the candle that broke structure">BOS</span>' : ""}</td>
+      <td>${daily(g)} ${weekly(g)} ${small(g)}</td>
+      <td class="num">${px(g.gap_low)} – ${px(g.gap_high)}</td><td>${when(g.formed)}</td><td>${day(g.expires)}</td>
+      <td>${g.step}</td><td class="num">${g.touched ? "in the gap" : px(Math.abs(g.dist_pts)) + " pts away"}</td>
+      <td class="num">${px(g.stop_buffer)} pts</td></tr>`).join("")
+      : `<tr><td colspan="8" class="empty">No live gap. The next one forms when a 4h candle in the trend's direction leaves a gap.</td></tr>`;
+    $("diarysub").textContent = `Every trade the rules produced since ${day(D.diary_start)}, rebuilt from the data on every run. Open an entry for its 15-minute chart.`;
+    $("acctnote").textContent = `starts at ${money(A.start)}, ${D.rules.risk} per trade`;
+    $("acctstrip").innerHTML = [
+      [money(A.balance), "balance"], [(A.ret_pct > 0 ? "+" : "") + A.ret_pct.toFixed(2) + "%", "return"],
+      [A.max_dd_pct.toFixed(2) + "%", "max drawdown"], [`${A.wins} / ${A.closed}`, "winners / closed"],
+      [R(A.sum_R), "sum"], [open.length, "open"],
+    ].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("");
+    const S = D.shadow;
+    if (S) {
+      $("shadowbox").hidden = false;
+      $("shadownote").textContent = `the same diary without the ${S.skipped} trade${S.skipped === 1 ? "" : "s"} against the daily trend · bookkeeping only`;
+      $("shadowstrip").innerHTML = [
+        [money(S.balance), "balance"], [(S.ret_pct > 0 ? "+" : "") + S.ret_pct.toFixed(2) + "%", "return"],
+        [S.max_dd_pct.toFixed(2) + "%", "max drawdown"], [`${S.wins} / ${S.closed}`, "winners / closed"],
+        [R(S.sum_R), "sum"], [S.skipped, "skipped"],
+      ].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("");
+    }
+    const S2 = D.shadow2;
+    if (S2) {
+      $("shadow2box").hidden = false;
+      const ex = (S2.extra || []).length;
+      $("shadow2note").textContent = `the same rule without small gaps (under ${D.small_gap} of the 4h ATR) against the weekly trend · ${S2.skipped} skipped${ex ? `, ${ex} trade${ex === 1 ? "" : "s"} the diary did not take` : ""} · bookkeeping only · break-and-retest trades (previous day / week broken extreme in the trade area) risk 2 % · ${S2.tagged} tagged, ${R(S2.tagged_R)}${D.shadow2_wf_backtest ? ` · backtest ${D.shadow2_wf_backtest.periods[0]} +${D.shadow2_wf_backtest.ret[0]}% (DD ${D.shadow2_wf_backtest.dd[0]}%), ${D.shadow2_wf_backtest.periods[1]} +${D.shadow2_wf_backtest.ret[1]}% (DD ${D.shadow2_wf_backtest.dd[1]}%) vs live rules +${D.shadow2_wf_backtest.live_ret[0]}% / +${D.shadow2_wf_backtest.live_ret[1]}% - chosen in-sample, the forward record is the test` : ""}`;
+      $("shadow2strip").innerHTML = [
+        [money(S2.balance), "balance"], [(S2.ret_pct > 0 ? "+" : "") + S2.ret_pct.toFixed(2) + "%", "return"],
+        [S2.max_dd_pct.toFixed(2) + "%", "max drawdown"], [`${S2.wins} / ${S2.closed}`, "winners / closed"],
+        [R(S2.sum_R), "sum"], [S2.skipped, "skipped"],
+      ].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("");
+    }
+    const S3 = D.shadow3;
+    if (S3) {
+      $("shadow3box").hidden = false;
+      $("shadow3note").textContent = `the same rule, the stop stays at the original level (own one-at-a-time run) · diary breakeven exits that later reached the target before the original stop: ${S3.be_then_target} of ${S3.be_exits} (backtest ${S3.be_then_target_bt}%) · bookkeeping only`;
+      $("shadow3strip").innerHTML = [
+        [money(S3.balance), "balance"], [(S3.ret_pct > 0 ? "+" : "") + S3.ret_pct.toFixed(2) + "%", "return"],
+        [S3.max_dd_pct.toFixed(2) + "%", "max drawdown"], [`${S3.wins} / ${S3.closed}`, "winners / closed"],
+        [R(S3.sum_R), "sum"], [S3.open, "open"],
+      ].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("");
+    }
+    const rows = [...D.trades].reverse();
+    $("diary").innerHTML = rows.length ? rows.map((t, i) => `<details data-i="${D.trades.length - 1 - i}"><summary>
+      <b class="num">${t.id}</b> ${side(t.dir)} <span>${when(t.entry_time)}</span>
+      <span class="num">@ ${px(t.entry)}</span> ${daily(t)} ${weekly(t)} ${small(t)} ${t.flip ? `<span class="pill p-buy" title="break and retest: ${t.flip_why} in the trade area; shadow book 4 risks 2x">break &amp; retest</span>` : ""} ${statusPill(t)}
+      <span class="num">${t.status === "open" ? "now " + R(t.R) : R(t.R)}${t.pnl != null ? " · " + (t.pnl > 0 ? "+" : "") + money(t.pnl) : t.pnl_open != null ? " · open " + (t.pnl_open > 0 ? "+" : "") + money(t.pnl_open) : ""}</span></summary>
+      <p>Gap ${px(t.gap_low)} – ${px(t.gap_high)} (${t.bos_gap ? "formed by a break of structure" : "trend candle"}). Entry ${px(t.entry)},
+        stop ${px(t.stop)} (${px(t.risk_pts)} pts), breakeven from ${px(t.be_at)}, target ${px(t.target)}.
+        ${t.status === "open" ? `Stop now ${px(t.stop_now)}${t.be_active ? " (moved to breakeven)" : ""}.` : `Closed ${when(t.exit_time)} at ${px(t.exit_price)}: ${t.status}, ${R(t.R)} after costs.`}</p>
+      <div class="tchart"></div>
+      <div class="tlegend">15-minute candles · entry (solid), stop / target (dashed), breakeven trigger (sparse dots), gap edges (dotted)</div>
+      </details>`).join("") : '<p class="empty">No trades yet.</p>';
+    document.querySelectorAll("#diary details").forEach((d) => d.addEventListener("toggle", () => {
+      const el = d.querySelector(".tchart");
+      if (d.open && el && !el.dataset.done) { el.dataset.done = 1; tradeChart(el, D, D.trades[+d.dataset.i]); }
+    }));
+    const b = D.backtest;
+    $("method").innerHTML = [
+      "4h trend: the protected low (uptrend) is the pullback low that started the leg which broke the trend's last major swing high; a 4h close above that swing high moves it up. A 4h close below it turns the trend down. Downtrend mirrored. Swings have 5 candles on each side and only the trend's own extreme counts.",
+      "Gap: three 4h candles where candle 3 stays clear of candle 1 (bullish: candle 3's low above candle 1's high). Only gaps in the trend's direction. A gap lives until a 15-minute close beyond its far edge, a trend change, 10 days, or its trade.",
+      `Entry (${D.rules.entry.replace(/^A: /, "")}): after price reaches the gap, it has to take out the last 15-minute swing high (for a sell; the swing low for a buy), then a 15-minute candle closes back below that swing. Enter at that close.`,
+      `Stop: the ${D.rules.stop}. Stop to breakeven at ${D.rules.be}, target ${D.rules.target}, at most ${D.rules.hold}. One trade at a time.`,
+      `Backtest, micro gold ${b.period} (1-minute bars, stop first, commission and slippage included): ${b.trades} trades, PF ${b.PF}, Sharpe ${b.sharpe}, max drawdown ${b.max_dd}%, ${R(b.avgR)} per trade; every year positive. ES and NQ showed no edge with the same rule, and longs earned more than shorts (+0.31R vs +0.11R).`,
+      ...(D.shadow_backtest ? [`Daily trend tag (not a rule): "daily with" = the daily EMA20 is on the trade's side of the daily EMA50 at the last finished daily candle when price reaches the gap. Backtest ${D.shadow_backtest.period}: live-rule signals with the daily trend made ${R(D.shadow_backtest.avgR)} per trade as an account (${D.shadow_backtest.trades} trades, PF ${D.shadow_backtest.PF}, Sharpe ${D.shadow_backtest.sharpe}, max drawdown ${D.shadow_backtest.max_dd}%); the ${D.shadow_backtest.against_n} signals against it averaged ${R(D.shadow_backtest.against_avgR)}. Chosen after seeing the whole sample, and 2021-23 alone is not improved. The tracker still takes every signal; the shadow book counts the same diary without the against trades. The gap's distance to the 20 / 50 MAs did not sort the trades and is not tagged.`] : []),
+      ...(D.shadow2_backtest ? [`Weekly trend and gap size tags (not rules): "weekly with" = the last finished weekly close is on the trade's side of its 20-week mean; a small gap is lower than ${D.small_gap} of the 4h ATR. Shadow book 2 runs the same rule but skips small gaps against the weekly trend, so it can also hold a trade the diary missed. Backtest ${D.shadow2_backtest.period}: ${D.shadow2_backtest.trades} trades, PF ${D.shadow2_backtest.PF}, Sharpe ${D.shadow2_backtest.sharpe}, max drawdown ${D.shadow2_backtest.max_dd}%, ${R(D.shadow2_backtest.avgR)} per trade; the ${D.shadow2_backtest.skipped_n} skipped signals averaged ${R(D.shadow2_backtest.skipped_avgR)} and lost in every test period. Found by slicing the same sample several times, so the forward record is the test.`] : []),
+      ...(D.big_gap_backtest ? [`Big gap tag (not a rule): a gap at least ${D.big_gap} times the 4h ATR high. Backtest ${D.big_gap_backtest.period}: these ${D.big_gap_backtest.signals} signals made ${R(D.big_gap_backtest.avgR3)} per trade at the 3R target against ${R(D.big_gap_backtest.other_avgR3)} for all other gaps, and ${D.big_gap_backtest.hit5}% ran to 5R and ${D.big_gap_backtest.hit8}% to 8R before the stop (${R(D.big_gap_backtest.avgR5)} with a 5R target, ${R(D.big_gap_backtest.avgR8)} with 8R). The price watcher sends a Telegram alert when one forms and when it is entered. The diary still exits at 3R; a small sample, mostly 2025-26.`] : []),
+      `Data: micro gold 1-minute bars to ${day(D.mgc_to)}, then Yahoo GC=F (5-minute, 1-minute for the last days). The gold front month, so levels can differ a little from a GC1! chart around a roll.`,
+    ].map((x) => `<li>${x}</li>`).join("");
+    $("foot").textContent = `Generated ${D.generated} · paper log of fixed rules, not advice.`;
+  }
+
+  fetch("gold.json", { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error("gold.json " + r.status); return r.json(); })
+    .then(render)
+    .catch((e) => { $("headline").textContent = "Data could not be loaded"; $("runnote").innerHTML = `<span class="err">${e}</span>`; });
+</script>

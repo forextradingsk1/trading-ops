@@ -1,0 +1,1363 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+
+<!--
+  Template for the COT page report. Copy this, then edit only:
+    - SYMBOLS (labels/sub per symbol, order = chip order)
+    - TAKEAWAYS (one fresh sentence per symbol, written from the current run's numbers)
+    - the <h1>/.dek headline (name however many symbols are actually at an extreme)
+    - the footer's report-week date
+  Everything else (chart wiring, both themes, sync, thresholds, zoom/reset) is
+  proven working — see the cot-page-report SKILL.md for the gotchas that shaped
+  these choices before changing any of it. Data comes from chart_data.py's JSON
+  output (published alongside this file as chart_data.json) — see SKILL.md for
+  the exact command.
+-->
+<title>Weekly COT Outlook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,440;9..144,560;9..144,640&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  :root{
+    color-scheme: light;
+    --page:        #f9f9f7;
+    --surface:     #fcfcfb;
+    --surface-2:   #f2f1ec;
+    --ink:         #0b0b0b;
+    --ink-2:       #52514e;
+    --muted:       #898781;
+    --border:      rgba(11,11,11,0.10);
+    --hairline:    #e1e0d9;
+    --accent:      #9c6b32;
+    --short:       #e34948;
+    --short-soft:  #f8dedd;
+    --long:        #2a78d6;
+    --long-soft:   #dde8f8;
+    --cat-1:       #eb6834;   /* non-commercial (large specs) */
+    --cat-2:       #2a78d6;   /* commercial */
+    --cat-3:       #1baf7a;   /* non-reportable */
+    --candle-up:   #26a69a;
+    --candle-down: #ef5350;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      color-scheme: dark;
+      --page:        #0d0d0d;
+      --surface:     #1a1a19;
+      --surface-2:   #232321;
+      --ink:         #ffffff;
+      --ink-2:       #c3c2b7;
+      --muted:       #8f8d86;
+      --border:      rgba(255,255,255,0.12);
+      --hairline:    #2c2c2a;
+      --accent:      #d3a869;
+      --short:       #e66767;
+      --short-soft:  rgba(230,103,103,0.16);
+      --long:        #3987e5;
+      --long-soft:   rgba(57,135,229,0.16);
+      --cat-1:       #d95926;
+      --cat-2:       #3987e5;
+      --cat-3:       #199e70;
+      --candle-up:   #26a69a;
+      --candle-down: #ef5350;
+    }
+  }
+  :root[data-theme="dark"]{
+    color-scheme: dark;
+    --page:        #0d0d0d;
+    --surface:     #1a1a19;
+    --surface-2:   #232321;
+    --ink:         #ffffff;
+    --ink-2:       #c3c2b7;
+    --muted:       #8f8d86;
+    --border:      rgba(255,255,255,0.12);
+    --hairline:    #2c2c2a;
+    --accent:      #d3a869;
+    --short:       #e66767;
+    --short-soft:  rgba(230,103,103,0.16);
+    --long:        #3987e5;
+    --long-soft:   rgba(57,135,229,0.16);
+    --cat-1:       #d95926;
+    --cat-2:       #3987e5;
+    --cat-3:       #199e70;
+    --candle-up:   #26a69a;
+    --candle-down: #ef5350;
+  }
+
+  *{ box-sizing:border-box; }
+  body{
+    margin:0;
+    background:var(--page);
+    color:var(--ink);
+    font-family:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    padding-inline:16px;
+    padding-block: 40px 64px;
+  }
+  .wrap{ max-width:980px; margin:0 auto; }
+
+  .eyebrow{
+    font-family:"IBM Plex Mono", monospace;
+    font-size:12px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--accent);
+    font-weight:600;
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+  .eyebrow::before{
+    content:"";
+    width:7px; height:7px; border-radius:50%;
+    background:var(--accent);
+    display:inline-block;
+  }
+  h1{
+    font-family:"Fraunces", serif;
+    font-weight:560;
+    font-size:clamp(30px, 5vw, 46px);
+    line-height:1.06;
+    letter-spacing:-0.01em;
+    margin: 14px 0 6px;
+    text-wrap:balance;
+  }
+  .dek{
+    font-size:15.5px;
+    line-height:1.6;
+    color:var(--ink-2);
+    max-width:66ch;
+    margin:0;
+  }
+
+  /* ---- symbol chips ---- */
+  .chips{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin-top:24px;
+  }
+  .chip{
+    font-family:"IBM Plex Mono", monospace;
+    font-size:12.5px;
+    font-weight:600;
+    letter-spacing:0.01em;
+    padding:9px 14px;
+    border-radius:9px;
+    border:1px solid var(--border);
+    background:var(--surface);
+    color:var(--ink-2);
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    transition:border-color .15s, color .15s;
+  }
+  .chip:hover{ border-color:var(--accent); }
+  .chip .dot{ width:7px; height:7px; border-radius:50%; background:var(--muted); flex:none; }
+  .chip.short .dot{ background:var(--short); }
+  .chip.long .dot{ background:var(--long); }
+  .chip[aria-pressed="true"]{
+    background:var(--ink);
+    color:var(--page);
+    border-color:var(--ink);
+  }
+  .chip[aria-pressed="true"] .dot{ background:var(--page); }
+  .chip-group{
+    flex-basis:100%;
+    font-family:"IBM Plex Mono", monospace; font-size:10.5px; color:var(--muted);
+    text-transform:uppercase; letter-spacing:0.04em; margin-top:8px;
+  }
+  .chip-group:first-child{ margin-top:0; }
+
+  /* ---- chart card ---- */
+  .board{
+    margin-top:18px;
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:14px;
+    overflow:hidden;
+  }
+  .board-head{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    gap:12px;
+    flex-wrap:wrap;
+    padding:18px 20px 4px;
+  }
+  .board-sym{
+    font-family:"Fraunces", serif;
+    font-weight:600;
+    font-size:24px;
+  }
+  .board-sym-sub{ font-size:12.5px; color:var(--muted); margin-top:1px; }
+  .board-badge{
+    font-family:"IBM Plex Mono", monospace;
+    font-size:11px;
+    font-weight:600;
+    letter-spacing:0.03em;
+    text-transform:uppercase;
+    padding:5px 10px;
+    border-radius:999px;
+    white-space:nowrap;
+  }
+  .board-badge.short{ background:var(--short-soft); color:var(--short); }
+  .board-badge.long{  background:var(--long-soft);  color:var(--long); }
+  .board-badge.watch{ background:transparent; color:var(--muted); border:1px dashed var(--border); }
+  .board-badge.mid{ background:transparent; color:var(--muted); border:1px solid var(--hairline); }
+
+  .stat-strip{
+    display:flex;
+    gap:26px;
+    flex-wrap:wrap;
+    padding:10px 20px 16px;
+    font-family:"IBM Plex Mono", monospace;
+  }
+  .stat-strip .k{ font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; }
+  .stat-strip .v{ font-size:15px; font-weight:600; margin-top:2px; }
+
+  #price-chart{ width:100%; height:300px; border-top:1px solid var(--hairline); }
+  #cot-chart{ width:100%; height:230px; }
+  .cot-label{ display:flex; gap:10px; }
+  .cot-label b{ font-weight:600; }
+
+  .legend{
+    display:flex;
+    gap:18px;
+    flex-wrap:wrap;
+    align-items:center;
+    padding:12px 20px;
+    border-top:1px solid var(--hairline);
+    font-size:12px;
+    color:var(--ink-2);
+  }
+  .legend .item{ display:flex; align-items:center; gap:6px; }
+  .legend .swatch{ width:10px; height:10px; border-radius:2px; }
+  .legend .thresh-group{ margin-left:auto; display:flex; align-items:center; gap:12px; }
+  .legend .thresh{ color:var(--muted); font-family:"IBM Plex Mono", monospace; font-size:11px; }
+  .reset-btn{
+    font-family:"IBM Plex Mono", monospace;
+    font-size:11px;
+    font-weight:600;
+    color:var(--ink-2);
+    background:var(--surface-2);
+    border:1px solid var(--hairline);
+    border-radius:7px;
+    padding:5px 10px;
+    cursor:pointer;
+  }
+  .reset-btn:hover{ border-color:var(--accent); color:var(--ink); }
+
+  /* ---- seasonality pane (time-synced with price + COT) and its readout ---- */
+  .pane{ position:relative; border-top:1px solid var(--hairline); }
+  .pane-label{
+    position:absolute; top:6px; left:10px; z-index:3; pointer-events:none;
+    font-family:"IBM Plex Mono", monospace; font-size:10.5px; color:var(--muted);
+    text-transform:uppercase; letter-spacing:0.04em;
+    background:var(--surface); padding:1px 5px; border-radius:4px;
+  }
+  #season-chart{ width:100%; height:150px; }
+  .season{
+    display:grid;
+    grid-template-columns:repeat(3, minmax(0,1fr));
+    gap:8px 20px;
+    align-items:start;
+    padding:12px 20px;
+    border-top:1px solid var(--hairline);
+    font-size:12.5px;
+    color:var(--ink-2);
+  }
+  .season .k{ display:block; font-family:"IBM Plex Mono", monospace; font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:2px; }
+  .season .row{ line-height:1.55; }
+  .season .row.cursor{ border-left:2px solid var(--accent); padding-left:10px; }
+  .season .tag{ font-family:"IBM Plex Mono", monospace; font-size:10.5px; font-weight:600; padding:1px 6px; border-radius:4px; }
+  .season .tag.buy{ background:var(--long-soft); color:var(--long); }
+  .season .tag.sell{ background:var(--short-soft); color:var(--short); }
+  .season .none{ grid-column:1 / -1; color:var(--muted); }
+  @media (max-width:720px){ .season{ grid-template-columns:1fr; } }
+
+
+  .takeaway.div-note{ padding-top:0; color:var(--muted); }
+  .takeaway.div-note b{ color:var(--accent); }
+  .takeaway{
+    padding:14px 20px 20px;
+    font-size:13.5px;
+    line-height:1.6;
+    color:var(--ink-2);
+    border-top:1px solid var(--hairline);
+  }
+  .takeaway b{ color:var(--ink); font-weight:600; }
+
+  section{ margin-top:40px; }
+  h2{
+    font-family:"Fraunces", serif;
+    font-weight:560;
+    font-size:21px;
+    margin:0 0 4px;
+  }
+  .section-sub{ color:var(--ink-2); font-size:14px; margin:0 0 16px; max-width:65ch; line-height:1.55; }
+
+  .method{
+    background:var(--surface-2);
+    border:1px solid var(--hairline);
+    border-radius:14px;
+    padding:20px 22px;
+    font-size:13px;
+    line-height:1.65;
+    color:var(--ink-2);
+  }
+  .method dt{ font-weight:600; color:var(--ink); font-family:"IBM Plex Mono", monospace; font-size:11.5px; text-transform:uppercase; letter-spacing:0.03em; margin-top:12px; }
+  .method dt:first-child{ margin-top:0; }
+  .method dd{ margin:3px 0 0; }
+
+  footer{
+    margin-top:36px;
+    padding-top:18px;
+    border-top:1px solid var(--hairline);
+    font-family:"IBM Plex Mono", monospace;
+    font-size:11.5px;
+    color:var(--muted);
+    line-height:1.7;
+  }
+
+  /* ---- COT x seasonality: short binding summary above the chips ---- */
+  .bind{
+    margin-top:22px;
+    border-top:1px solid var(--hairline);
+    border-bottom:1px solid var(--hairline);
+    padding:14px 0 16px;
+  }
+  .bind .k{ font-family:"IBM Plex Mono", monospace; font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; }
+  .bind p{ margin:6px 0 12px; font-size:14px; line-height:1.6; color:var(--ink-2); max-width:72ch; }
+  .bind p b{ color:var(--ink); font-weight:600; }
+  .bind-rows{ display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap:6px 24px; }
+  .bind-row{
+    display:flex; align-items:baseline; gap:10px; min-width:0;
+    font-size:12.5px; color:var(--ink-2); line-height:1.45;
+    background:none; border:0; padding:3px 0; text-align:left; font-family:inherit; cursor:pointer;
+  }
+  .bind-row:hover .sym{ color:var(--accent); }
+  .bind-row:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; border-radius:4px; }
+  .bind-row .sym{ font-family:"IBM Plex Mono", monospace; font-weight:600; color:var(--ink); flex:none; width:64px; }
+  .verdict{
+    flex:none; font-family:"IBM Plex Mono", monospace; font-size:10.5px; font-weight:600;
+    text-transform:uppercase; letter-spacing:0.03em; padding:2px 7px; border-radius:4px;
+  }
+  .verdict.agree{ background:var(--long-soft); color:var(--long); }
+  .verdict.conflict{ background:var(--short-soft); color:var(--short); }
+  .verdict.one{ color:var(--muted); border:1px solid var(--hairline); }
+
+  /* ---- FX dealer ranking (dealer_rank.json, optional) ---- */
+  .paper-tag{ font-family:"IBM Plex Mono", monospace; font-size:10.5px; font-weight:600; text-transform:uppercase;
+    letter-spacing:0.04em; color:var(--muted); border:1px solid var(--hairline); border-radius:4px; padding:2px 6px;
+    vertical-align:middle; margin-left:6px; }
+  .dr-grid{ display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.2fr); gap:16px; align-items:start; }
+  .dr-card{ background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px 16px; min-width:0; }
+  .dr-card table{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  .dr-card th{ text-align:left; font-family:"IBM Plex Mono", monospace; font-size:10.5px; font-weight:500; color:var(--muted);
+    text-transform:uppercase; letter-spacing:0.03em; padding:4px 6px; border-bottom:1px solid var(--hairline); white-space:nowrap; }
+  .dr-card td{ padding:6px 6px; border-bottom:1px solid var(--hairline); white-space:nowrap; font-family:"IBM Plex Mono", monospace; }
+  .dr-card td.r, .dr-card th.r{ text-align:right; }
+  .dr-card tr.long td:first-child, .dr-card tr.short td:first-child{ font-weight:600; }
+  .dr-bar{ display:inline-block; width:64px; height:6px; border-radius:3px; background:var(--surface-2); position:relative;
+    vertical-align:middle; margin-right:8px; }
+  .dr-bar i{ position:absolute; inset:0 auto 0 0; border-radius:3px; background:var(--muted); }
+  tr.long .dr-bar i{ background:var(--long); } tr.short .dr-bar i{ background:var(--short); }
+  .dr-pos{ font-size:10.5px; font-weight:600; text-transform:uppercase; padding:1px 6px; border-radius:4px; }
+  .dr-pos.long{ background:var(--long-soft); color:var(--long); } .dr-pos.short{ background:var(--short-soft); color:var(--short); }
+  .dr-x{ margin:12px 0 0; font-size:13px; color:var(--ink-2); line-height:1.7; }
+  .dr-x button{ font-family:"IBM Plex Mono", monospace; font-size:12px; font-weight:600; color:var(--long); background:var(--long-soft);
+    border:0; border-radius:5px; padding:2px 8px; margin:0 4px 4px 0; cursor:pointer; }
+  .dr-x button:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .dr-acct{ display:flex; flex-wrap:wrap; gap:6px 24px; margin-bottom:10px; font-family:"IBM Plex Mono", monospace; }
+  .dr-acct span{ display:block; font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:0.04em; }
+  .dr-acct b{ font-size:15px; font-weight:600; }
+  .dr-scroll{ overflow-x:auto; max-height:330px; overflow-y:auto; }
+  .dr-card .pos{ color:var(--long); } .dr-card .neg{ color:var(--short); }
+  .dr-foot{ font-size:12.5px; color:var(--muted); line-height:1.6; margin:12px 0 0; max-width:80ch; }
+  @media (max-width:760px){ .dr-grid{ grid-template-columns:minmax(0, 1fr); } }
+
+  @media (max-width:520px){
+    .stat-strip{ gap:16px; }
+    #price-chart{ height:240px; }
+    #cot-chart{ height:190px; }
+    #season-chart{ height:130px; }
+  }
+</style>
+
+<div class="wrap">
+  <a href="../" style="display:inline-block;margin:0 0 12px;font-size:13.5px;color:inherit;opacity:.7;text-decoration:none">&larr; Strategy pages</a>
+  <div class="eyebrow">COT Positioning Report</div>
+  <h1>Specs stay max short the euro and Aussie, and the dollar's seasonal windows run out in early November</h1>
+  <p class="dek">Weekly CFTC positioning for forex, metals, crude and US index futures (report week of 20 Oct 2026).
+    Seven markets have large specs at a crowded extreme: EUR and AUD at a 3-year short, GBP, silver and crude short,
+    and DXY and Nasdaq crowded long. The 21 FX crosses are on the board too, with a relative COT reading built from
+    their two currency futures, and 12 more commodity futures (copper with the metals; energy, grains, sugar, meats in their own group). Each chart pairs price with the <b style="color:var(--ink)">COT Index</b>, a rolling 156-week
+    percentile of net positioning for large specs, commercials and small traders. Readings ≤20 or ≥80 are crowded
+    extremes. Pick a symbol below.</p>
+
+  <div class="bind">
+    <div class="k">COT × Seasonality this week</div>
+    <p>COT says <b>when the crowd is stretched</b>; seasonality says <b>when the calendar usually moves</b>. A
+      setup is strongest when both point the same way. For the dollar they still disagree: all five active
+      seasonal windows favour USD into early November, while COT leans against it in EUR, GBP, AUD and CAD.
+      Those USD windows end soon (DXY 1 Nov, EURUSD sell 2 Nov). The two sides come together from mid-November,
+      when the NZD, EUR and GBP buy windows start (12, 23 and 25 Nov), followed by silver and gold at the end of
+      the month. USDJPY is the one major where both agree right now. In equities, the Q4 buy windows run into a
+      crowded-long Nasdaq; for indices valuation is the read, and all four are neutral (37–49).</p>
+    <p><b>Crosses:</b> six stand out, all BUY, five of them against the <b>yen or the franc</b>. Read them as one
+      theme, not six trades: large specs sit at a 3-year record short in EUR and AUD (leg index 0–1) and near one in
+      NZD (7), while yen and franc specs are mid-range (70 and 68), so every cross pairing those currencies shows the
+      same stretched reading. <b>AUDJPY and NZDJPY</b> are the best supported: COT from two groups, an active 13/15
+      seasonal window (5/5 in the last five years) and a past record well above random. GBPJPY and AUDCHF dropped
+      off the list. Summed over majors and crosses, the COT leans rank <b>EUR, AUD, NZD, GBP up</b> and
+      <b>CHF, JPY, USD down</b>.</p>
+    <p><b>Commodities (new):</b> COT and the calendar line up in <b>sugar</b> (all three groups at a sell extreme,
+      price +37% in 13 weeks, inside the 15 Oct – 18 Dec sell window) and <b>live cattle</b> (specs crowded short,
+      commercials 94, buy window to 3 Nov, then the 9 Dec – 3 Jan buy window at 14/15). Soybeans and soymeal have specs
+      crowded long against a soybean buy window; natural gas and lean hogs have specs at a record short with commercials
+      long. Prices are Yahoo's unadjusted front-month futures, so the charts jump at contract rolls (hogs, gasoline and
+      natural gas most); several of those markets' seasonal windows are partly roll effects.</p>
+    <div class="bind-rows">
+      <button class="bind-row" type="button" data-key="eurusd"><span class="sym">EURUSD</span><span class="verdict conflict">Conflict</span><span>COT buy vs sell window to 2 Nov (12/15); buy window from 23 Nov agrees</span></button>
+      <button class="bind-row" type="button" data-key="gbpusd"><span class="sym">GBPUSD</span><span class="verdict one">COT only</span><span>All 3 groups say buy; buy window from 25 Nov (10/15) agrees</span></button>
+      <button class="bind-row" type="button" data-key="audusd"><span class="sym">AUDUSD</span><span class="verdict one">COT only</span><span>All 3 groups say buy; no seasonal window in the next 8 weeks</span></button>
+      <button class="bind-row" type="button" data-key="usdjpy"><span class="sym">USDJPY</span><span class="verdict agree">Agree</span><span>COT buy (2/3, shorter lookbacks) + buy window to 25 Nov (14/15)</span></button>
+      <button class="bind-row" type="button" data-key="usdcad"><span class="sym">USDCAD</span><span class="verdict conflict">Conflict</span><span>Small traders crowded long (sell lean) vs buy window to 27 Nov (13/15)</span></button>
+      <button class="bind-row" type="button" data-key="dxy"><span class="sym">DXY</span><span class="verdict conflict">Conflict</span><span>COT sell + live bearish divergence vs buy window to 1 Nov; sell window from 23 Nov agrees</span></button>
+      <button class="bind-row" type="button" data-key="xagusd"><span class="sym">XAGUSD</span><span class="verdict one">COT only</span><span>Specs short, commercials long; buy window from 29 Nov (12/15) agrees</span></button>
+      <button class="bind-row" type="button" data-key="xauusd"><span class="sym">XAUUSD</span><span class="verdict one">Season only</span><span>Buy window ends 26 Oct; stronger one from 26 Nov (13/15); COT mid-range</span></button>
+      <button class="bind-row" type="button" data-key="usoil"><span class="sym">USOIL</span><span class="verdict conflict">Conflict</span><span>COT buy vs sell window to 29 Nov (11/15); buy window from 9 Dec agrees</span></button>
+      <button class="bind-row" type="button" data-key="ndx"><span class="sym">NDX</span><span class="verdict conflict">Conflict</span><span>Specs crowded long (sell lean) vs buy window to 12 Nov (12/15)</span></button>
+      <button class="bind-row" type="button" data-key="us2000"><span class="sym">US2000</span><span class="verdict one">Season only</span><span>Buy window to 27 Dec (12/15); COT mid-range, valuation 37</span></button>
+      <button class="bind-row" type="button" data-key="us500"><span class="sym">US500</span><span class="verdict conflict">Conflict</span><span>Weak COT sell lean (small traders) vs buy window to 27 Dec (13/15)</span></button>
+      <button class="bind-row" type="button" data-key="us30"><span class="sym">US30</span><span class="verdict agree">Agree</span><span>Weak COT buy lean (1 group) + buy window to 27 Dec (13/15)</span></button>
+      <button class="bind-row" type="button" data-key="audjpy"><span class="sym">AUDJPY</span><span class="verdict agree">Agree</span><span>COT buy (2/3) + buy window to 25 Nov (13/15, 5/5)</span></button>
+      <button class="bind-row" type="button" data-key="nzdjpy"><span class="sym">NZDJPY</span><span class="verdict agree">Agree</span><span>COT buy (2/3) + buy window to 21 Nov (13/15, 5/5)</span></button>
+      <button class="bind-row" type="button" data-key="nzdchf"><span class="sym">NZDCHF</span><span class="verdict agree">Agree</span><span>COT buy (2/3) + buy window to 13 Jan (11/15)</span></button>
+      <button class="bind-row" type="button" data-key="eurchf"><span class="sym">EURCHF</span><span class="verdict one">COT only</span><span>COT buy (2/3), past record well above random; sell window from 18 Nov</span></button>
+      <button class="bind-row" type="button" data-key="eurjpy"><span class="sym">EURJPY</span><span class="verdict agree">Agree</span><span>COT buy (2/3) + buy window to 7 Nov (12/15), weak past edge</span></button>
+      <button class="bind-row" type="button" data-key="audcad"><span class="sym">AUDCAD</span><span class="verdict agree">Agree</span><span>Weak COT buy (1 group, n=16) + buy window to 15 Nov (10/15)</span></button>
+      <button class="bind-row" type="button" data-key="sugar"><span class="sym">SUGAR</span><span class="verdict agree">Agree</span><span>All 3 groups say sell + sell window to 18 Dec (11/15)</span></button>
+      <button class="bind-row" type="button" data-key="livecattle"><span class="sym">LIVE CATTLE</span><span class="verdict agree">Agree</span><span>COT buy (2/3) + buy window to 3 Nov (13/15), next from 9 Dec (14/15)</span></button>
+      <button class="bind-row" type="button" data-key="soybeans"><span class="sym">SOYBEANS</span><span class="verdict conflict">Conflict</span><span>COT sell (specs 93, commercials 8) vs buy window to 5 Dec (11/15)</span></button>
+      <button class="bind-row" type="button" data-key="natgas"><span class="sym">NAT GAS</span><span class="verdict agree">Agree</span><span>COT buy (specs 0, commercials 100) + buy window to 7 Nov (12/15, partly roll)</span></button>
+      <button class="bind-row" type="button" data-key="leanhogs"><span class="sym">LEAN HOGS</span><span class="verdict one">COT only</span><span>COT buy (specs 3, commercials 98); buy window from 11 Dec (12/15)</span></button>
+    </div>
+  </div>
+
+  <div class="chips" id="chips" role="tablist"></div>
+
+  <div class="board">
+    <div class="board-head">
+      <div>
+        <div class="board-sym" id="b-sym">—</div>
+        <div class="board-sym-sub" id="b-sub">—</div>
+      </div>
+      <span class="board-badge" id="b-badge">—</span>
+    </div>
+    <div class="stat-strip">
+      <div><div class="k" id="k-net">Net position (non-comm.)</div><div class="v" id="s-net">—</div></div>
+      <div><div class="k" id="k-wow">WoW Δ</div><div class="v" id="s-wow">—</div></div>
+      <div><div class="k" id="k-idx">COT index</div><div class="v" id="s-idx">—</div></div>
+      <div><div class="k" id="k-oi">Open interest</div><div class="v" id="s-oi">—</div></div>
+    </div>
+
+    <div id="price-chart"></div>
+    <div class="pane" id="cot-pane">
+      <div class="pane-label cot-label" id="cot-label"></div>
+      <div id="cot-chart"></div>
+    </div>
+    <div class="pane" id="season-pane" hidden>
+      <div class="pane-label" id="season-label">Seasonality · 15-yr avg path</div>
+      <div id="season-chart"></div>
+    </div>
+
+    <div class="legend">
+      <span class="item"><span class="swatch" style="background:var(--cat-1)"></span>Non-commercial (large specs)</span>
+      <span class="item"><span class="swatch" style="background:var(--cat-2)"></span>Commercial (hedgers; dealers in FX)</span>
+      <span class="item"><span class="swatch" style="background:var(--cat-3)"></span>Non-reportable (small traders)</span>
+      <span class="item val-leg" hidden><span class="swatch" style="height:0;border-top:2px dotted var(--ink-2);border-radius:0"></span>Valuation (vs refs)</span>
+      <span class="item season-leg" hidden><span class="swatch" style="background:var(--long-soft);outline:1px solid var(--long)"></span>Seasonal BUY</span>
+      <span class="item season-leg" hidden><span class="swatch" style="background:var(--short-soft);outline:1px solid var(--short)"></span>Seasonal SELL</span>
+      <span class="thresh-group">
+        <span class="thresh">20 short · 50 mid · 80 long</span>
+        <button class="reset-btn" id="reset-zoom" type="button">Reset view</button>
+      </span>
+    </div>
+
+    <div class="season" id="b-season" hidden></div>
+
+    <p class="takeaway" id="b-take">—</p>
+    <p class="takeaway div-note" id="b-div" hidden></p>
+    <p class="takeaway div-note" id="b-val" hidden></p>
+  </div>
+
+  <section id="dealer-sec" hidden>
+    <h2>FX dealer ranking <span class="paper-tag">paper diary</span></h2>
+    <p class="section-sub">Nobody hedges production in currency futures: the dealers are the market makers on the other
+      side of the trend-following funds. Each Friday the seven currencies are ranked by the dealers' 3-year COT index
+      (CFTC Traders in Financial Futures); the rule goes <b style="color:var(--ink)">long the two most dealer-long and short
+      the two least</b> for one week. <span id="dr-head"></span></p>
+    <div class="dr-grid">
+      <div class="dr-card">
+        <table id="dr-rank"><thead><tr><th>#</th><th>Currency</th><th>Dealers index</th><th class="r">Week before</th>
+          <th class="r">Legacy comm.</th><th>Rule</th></tr></thead><tbody></tbody></table>
+        <p class="dr-x" id="dr-crosses"></p>
+      </div>
+      <div class="dr-card">
+        <div class="dr-acct" id="dr-acct"></div>
+        <div class="dr-scroll"><table id="dr-diary"><thead><tr><th>Week from</th><th>Long</th><th>Short</th>
+          <th class="r">Return</th><th class="r">Balance</th><th class="r" id="dr-sh-th" hidden>No JPY longs</th></tr></thead><tbody></tbody></table></div>
+        <p class="dr-x" id="dr-shadow" hidden></p>
+      </div>
+    </div>
+    <p class="dr-foot" id="dr-foot"></p>
+  </section>
+
+  <section>
+    <h2>Reading the numbers</h2>
+    <dl class="method">
+      <dt>COT index</dt>
+      <dd>Percentile rank of the non-commercial (large speculator) net position within its trailing 156-week
+        window — 0 is the most short that cohort has been in three years, 100 the most long. Before three
+        years of cached history accumulate the window simply expands from the first cached week, so the
+        earliest stretch of each line is a shorter-window read, not a full 156-week one.</dd>
+      <dt>Extreme threshold</dt>
+      <dd>≤20 flags crowded-short, ≥80 flags crowded-long — both read as reversal risk: positioning has little
+        room left to extend, so a catalyst can force a fast unwind.</dd>
+      <dt>USDJPY / USDCAD direction</dt>
+      <dd>The CFTC contracts for these two are the yen and Canadian-dollar futures, so their raw readings run against
+        the pair (specs long yen = bearish USD/JPY). The board shows them <b style="color:var(--ink)">in the pair's
+        direction</b>: index = 100 − the futures index and net positions sign-flipped, so a high line means that group
+        is as long <b style="color:var(--ink)">USD against JPY / CAD</b> as in three years, the same way every other
+        chart reads.</dd>
+      <dt>Spec divergence</dt>
+      <dd>Price makes a higher high than its previous weekly swing high (3–26 weeks back) and a new 26-week high,
+        while the large specs' index is lower than at that first high (≥ 70 there, at least 5 points lower by the
+        report) and commercials sit at their short extreme (≤ 25) — funds taking profits into strength. The episode
+        runs while price keeps making higher highs with specs still lower. Lows mirrored. Mentioned in the note under
+        the chart (latest episode); not drawn on the panes. Context for which side to look for a fresh zone,
+        not a trade on its own. Tested 2018–2026 (moved that way within 13 weeks of firing): the 7 FX
+        majors bullish 11 of 14, bearish 12 of 19; DXY itself 1 of 5; gold, silver and oil bullish 4 of 6, bearish 2
+        of 7. Not drawn for crosses, nor for the US stock indices — COT does not work for
+        indices (interest rates drive them).</dd>
+      <dt>Valuation</dt>
+      <dd>US stock indices only — valuation applies to stocks and equity indices, and our tests found no effect for FX,
+        gold, silver or oil. Dotted line at the bottom of the price chart (own 0–100 scale, dashed 20 / 80 guides): the
+        index's 13-week % change minus that of the 10-year T-note, gold and DXY, each as a 0–100 index over three years,
+        averaged. ≤ 20 cheap, ≥ 80 rich. Used with the trend: a cheap reading is a correction to buy in an uptrending
+        index. Tested 2013–2026: when cheap the indices were higher 13 weeks later in 78% (2022–26) and 96% (2013–21) of
+        cases against 68% / 75% of all weeks; rich readings did not call tops.</dd>
+      <dt>Seasonality pane</dt>
+      <dd>Seasonal windows that rose (BUY) or fell (SELL) by at least one average weekly move in ≥ 10 of the last
+        15 years (2011–2025), with 10- and 5-year counts. The line is the 15-year average % path from 1 Jan, laid
+        over every calendar year on the same time axis as price and COT, so it restarts at 0 each January (the
+        year-end jump is left undrawn). Hover any pane to read where that week sits in the seasonal cycle; with no
+        cursor the readout shows the current week.
+        About 12/15 can also turn up by chance, so treat it as timing context next to positioning, not a signal.
+        All board markets: FX majors, DXY, metals, WTI crude and the four US indices (cash index prices).</dd>
+      <dt>FX crosses</dt>
+      <dd>No CFTC contract exists for a cross, so its lines are a <b style="color:var(--ink)">relative COT index</b>:
+        50 + (base-currency index − quote-currency index) / 2, each leg the 156-week Williams index of its own currency
+        future (full CFTC history). 100 = that group is as long the base and as short the quote as it has been in
+        three years. Readings ≤20 or ≥80 are extremes, already in pair direction (no inversion). There is no net
+        position or open interest for a cross, so the stat strip shows the two legs instead. Tested 2006-2026 on
+        a 4-week horizon, this read beat random entries by about 6 points across the crosses (strongest in AUD, NZD and JPY crosses).
+        Cross seasonal windows did not hold up walk-forward (30% vs 32% random), so treat them as background. Crosses
+        share legs, so several crosses can carry one currency theme. Candles: open and close are exact (ratio of the two USD legs' IB daily bars); wicks come from Yahoo weekly
+        (<code>EURGBP=X</code> …) clipped to what the legs allow that week (base high ÷ quote low, base low ÷ quote high), since Yahoo's cross bars carry bad ticks.</dd>
+      <dt>Price series</dt>
+      <dd>Weekly OHLC spliced from the cached MT5 export and real Yahoo Finance daily history
+        (<code>extended_weekly_bars</code>); gold and silver use the CME futures proxies GC=F / SI=F since spot
+        XAU/XAG tickers aren't available through the same feed. Crude uses CL=F; NDX uses the ^NDX cash index.</dd>
+      <dt>Commercial extreme + zone confluence</dt>
+      <dd>Backtested Sept 2022–May 2026 across 10 symbols: a weekly supply/demand zone touch won ~42% at a 1:1 target
+        on its own, rising to ~51–54% when the commercial index was ≥80 (at demand) or ≤20 (at supply). That's a modest edge
+        from a small sample of ~30 episodes.</dd>
+      <dt>COT in FX</dt>
+      <dd>No producer hedges in currency futures. FX "commercials" are mostly banks and dealers on the other side of
+        the trend-following funds: over 2006–2026 their 13-week position change ran against the currency's 13-week move
+        (correlation −0.58), while large specs moved with it (+0.55). So currency COT is <b style="color:var(--ink)">positioning,
+        not hedging</b>: the commercial line is the dealers' book, the spec line the trend crowd. The Keynes hedging-pressure
+        read (back markets where commercials are net short) failed in FX (Sharpe −0.24); the position relative to its own
+        three years worked, best as a ranking across the seven currencies rather than one market at 20 / 80.</dd>
+      <dt>FX dealer ranking</dt>
+      <dd>Weekly rule: rank EUR GBP AUD NZD JPY CAD CHF by the dealers' net / open interest as a 156-week index (CFTC Traders
+        in Financial Futures, the Tuesday report released Friday); long the top two, short the bottom two against USD, each
+        sized by 1 / its volatility, the book at about 10% annual volatility, held one week. Backtest 2008–2026: Sharpe 0.31
+        (2008–18) and 0.73 (2019–26), max drawdown about −22%. It held up with 1 or 3 currencies a side, 1–5 year lookbacks
+        and without the rate differential, but most of the edge comes in the week after the release (a week later: 0.32;
+        monthly: 0.26), and CHF and CAD earned most of it. After the ten variants tried, the chance the edge is real is
+        about 0.73. Low correlation with trend (−0.23) and with the other paper strategies. A paper diary since 1 Aug
+        2026, not a trade signal.</dd>
+      <dt>COT × Seasonality</dt>
+      <dd>COT lean = net vote of commercials (followed) and large specs / small traders (faded) at ≥80 or ≤20 on any
+        of the 6-month to 5-year lookbacks. <b style="color:var(--ink)">Agree</b> or <b style="color:var(--ink)">Conflict</b>
+        compares that lean with the strongest seasonal window in play now. Agreement within the next 8 weeks is noted
+        when a window starts in the COT direction. Full tables: the Seasonality weekly outlook
+        (<code>Seasonality/reports/weekly_&lt;date&gt;.html</code>).</dd>
+    </dl>
+  </section>
+
+  <footer>
+    Data: CFTC Commitment of Traders, Legacy Futures Only report (Socrata) · Price: MT5 export + Yahoo Finance<br>
+    Generated from strategy-lab/research/cot_price_link/chart_data.py · report week ending 2026-10-20 (released 2026-10-23) · seasonality 2011–2025<br>
+    Crosses: relative COT from Seasonality/crosses.py (CFTC full history) · candles IB legs + Yahoo wicks · chart_data.py --crosses<br>
+    FX dealer ranking: CFTC Traders in Financial Futures · FRED 3-month rates · strategy-lab/strategies/cot_fx_rank/dealer_rank_live.py
+  </footer>
+</div>
+
+<script>
+const SYMBOLS = [
+  { key:'eurusd', label:'EURUSD', sub:'Euro FX · CME', group:'Majors, metals, crude, indices' },
+  { key:'gbpusd', label:'GBPUSD', sub:'British Pound · CME' },
+  { key:'usdjpy', label:'USDJPY', sub:'Japanese Yen · CME · shown as USD vs JPY' },
+  { key:'usdcad', label:'USDCAD', sub:'Canadian Dollar · CME · shown as USD vs CAD' },
+  { key:'audusd', label:'AUDUSD', sub:'Australian Dollar · CME' },
+  { key:'nzdusd', label:'NZDUSD', sub:'NZ Dollar · CME' },
+  { key:'usdchf', label:'USDCHF', sub:'Swiss Franc · CME · shown as USD vs CHF' },
+  { key:'dxy',    label:'DXY',    sub:'US Dollar Index · ICE (DX-Y.NYB)' },
+  { key:'xauusd', label:'XAUUSD', sub:'Gold · COMEX (GC=F proxy)' },
+  { key:'xagusd', label:'XAGUSD', sub:'Silver · COMEX (SI=F proxy)' },
+  { key:'copper', label:'COPPER', sub:'Copper · COMEX (HG=F, unadjusted front month)' },
+  { key:'usoil',  label:'USOIL',  sub:'WTI Crude · NYMEX (CL=F proxy)' },
+  { key:'ndx',    label:'NDX',    sub:'Nasdaq-100 Mini · CME (^NDX)' },
+  { key:'us2000', label:'US2000', sub:'Russell 2000 E-mini · CME (^RUT)' },
+  { key:'us500',  label:'US500',  sub:'E-mini S&P 500 · CME (^GSPC)' },
+  { key:'us30',   label:'US30',   sub:'DJIA x $5 · CBOT (^DJI)' },
+  { key:'eurgbp', label:'EURGBP', sub:'Relative COT · EUR futures vs GBP futures', group:'FX crosses · relative COT' },
+  { key:'euraud', label:'EURAUD', sub:'Relative COT · EUR futures vs AUD futures' },
+  { key:'eurnzd', label:'EURNZD', sub:'Relative COT · EUR futures vs NZD futures' },
+  { key:'eurcad', label:'EURCAD', sub:'Relative COT · EUR futures vs CAD futures' },
+  { key:'eurchf', label:'EURCHF', sub:'Relative COT · EUR futures vs CHF futures' },
+  { key:'eurjpy', label:'EURJPY', sub:'Relative COT · EUR futures vs JPY futures' },
+  { key:'gbpaud', label:'GBPAUD', sub:'Relative COT · GBP futures vs AUD futures' },
+  { key:'gbpnzd', label:'GBPNZD', sub:'Relative COT · GBP futures vs NZD futures' },
+  { key:'gbpcad', label:'GBPCAD', sub:'Relative COT · GBP futures vs CAD futures' },
+  { key:'gbpchf', label:'GBPCHF', sub:'Relative COT · GBP futures vs CHF futures' },
+  { key:'gbpjpy', label:'GBPJPY', sub:'Relative COT · GBP futures vs JPY futures' },
+  { key:'audnzd', label:'AUDNZD', sub:'Relative COT · AUD futures vs NZD futures' },
+  { key:'audcad', label:'AUDCAD', sub:'Relative COT · AUD futures vs CAD futures' },
+  { key:'audchf', label:'AUDCHF', sub:'Relative COT · AUD futures vs CHF futures' },
+  { key:'audjpy', label:'AUDJPY', sub:'Relative COT · AUD futures vs JPY futures' },
+  { key:'nzdcad', label:'NZDCAD', sub:'Relative COT · NZD futures vs CAD futures' },
+  { key:'nzdchf', label:'NZDCHF', sub:'Relative COT · NZD futures vs CHF futures' },
+  { key:'nzdjpy', label:'NZDJPY', sub:'Relative COT · NZD futures vs JPY futures' },
+  { key:'cadchf', label:'CADCHF', sub:'Relative COT · CAD futures vs CHF futures' },
+  { key:'cadjpy', label:'CADJPY', sub:'Relative COT · CAD futures vs JPY futures' },
+  { key:'chfjpy', label:'CHFJPY', sub:'Relative COT · CHF futures vs JPY futures' },
+  { key:'natgas',       label:'NAT GAS',    sub:'Natural gas · NYMEX (NG=F, unadjusted front month)', group:'Energy, grains, softs, meats · price jumps at contract rolls' },
+  { key:'heatoil',      label:'HEAT OIL',   sub:'NY Harbor ULSD / heating oil · NYMEX (HO=F, unadjusted front month)' },
+  { key:'gasoline',     label:'GASOLINE',   sub:'RBOB gasoline · NYMEX (RB=F, unadjusted front month)' },
+  { key:'wheat',        label:'WHEAT',      sub:'Chicago SRW wheat · CBOT (ZW=F, unadjusted front month)' },
+  { key:'corn',         label:'CORN',       sub:'Corn · CBOT (ZC=F, unadjusted front month)' },
+  { key:'soybeans',     label:'SOYBEANS',   sub:'Soybeans · CBOT (ZS=F, unadjusted front month)' },
+  { key:'soymeal',      label:'SOYMEAL',    sub:'Soybean meal · CBOT (ZM=F, unadjusted front month)' },
+  { key:'sugar',        label:'SUGAR',      sub:'Sugar No. 11 · ICE US (SB=F, unadjusted front month)' },
+  { key:'livecattle',   label:'LIVE CATTLE', sub:'Live cattle · CME (LE=F, unadjusted front month)' },
+  { key:'feedercattle', label:'FEEDER CATTLE', sub:'Feeder cattle · CME (GF=F, unadjusted front month)' },
+  { key:'leanhogs',     label:'LEAN HOGS',  sub:'Lean hogs · CME (HE=F, unadjusted front month)' },
+];
+
+// One fresh sentence per symbol, written from THIS run's numbers — never carry over old copy.
+const TAKEAWAYS = {
+  copper: 'No group at an extreme (specs 72, down from 81; commercials 30; small traders 50). Price 6.48 sits high in its range (81% of 52 weeks). No window now; the <b>27 Nov – 22 Feb buy window (12/15)</b> starts in five weeks.',
+  natgas: 'Specs at a <b>3-year record short</b> (index 0, net −241K) with commercials at 100, so two groups point up. Price 2.64 is at the bottom of its range (3% of 52 weeks, −8% in 13 weeks). The 13 Aug – 7 Nov buy window (12/15) agrees, but much of its past move was contract-roll gaps; a sell window follows from 27 Nov (12/15).',
+  heatoil: 'No group at an extreme (specs 65, commercials 34, small traders 66). Price 4.98 is near the top of its range (87%) after +19% in 13 weeks. The <b>13 Oct – 19 Nov sell window (11/15)</b> is in play; a buy window follows from 16 Dec (11/15).',
+  gasoline: 'No group at an extreme (specs 64, commercials 31, small traders 70). Price 3.21 is upper-range (72%). The 16 Oct – 16 Nov sell window (11/15) and the 12 Dec – 6 Mar buy window (14/15) both lean partly on the summer / winter grade roll.',
+  wheat: 'No group at an extreme (specs 62, commercials 39, small traders 50), price 625 mid-range (45%), and no seasonal window now or in the next 8 weeks. Nothing to act on.',
+  corn: 'Only small traders are at an extreme (83, a fade = sell lean); specs 68, commercials 28. Price 456 is lower-range (39%). The 13 Sep – 26 Oct buy window (11/15) ends Monday; the next buy window starts 2 Dec (11/15).',
+  soybeans: 'Specs <b>crowded long</b> (93, net +247K) with commercials at 8, so two groups point down. Price 1,257 is upper-range (76%). That conflicts with the <b>4 Oct – 5 Dec buy window (11/15)</b>.',
+  soymeal: 'Specs <b>crowded long</b> (95) and commercials at 5: two groups point down. Price 346 is upper-middle (65%). No seasonal window now or in the next 8 weeks, so this is a COT-only read.',
+  sugar: 'All three groups at a sell extreme: specs <b>99 (net +229K)</b>, commercials 0, small traders 97. Price 20.24 is high in its range (87%) after +37% in 13 weeks, and the <b>15 Oct – 18 Dec sell window (11/15)</b> is in play. COT and season agree.',
+  livecattle: 'Specs <b>crowded short</b> (8) with commercials at 94: two groups point up. Price 229.9 is mid-range (47%). The <b>4 Sep – 3 Nov buy window (13/15)</b> is in its last week and the <b>9 Dec – 3 Jan buy window (14/15)</b> follows; both held up without contract-roll days.',
+  feedercattle: 'Near the extremes but not at them (specs 21, commercials 76, small traders 76). Price 348.3 is upper-middle (62%). No window now; a short buy window runs 10 – 30 Dec (10/15).',
+  leanhogs: 'Specs at a <b>record short</b> (3) with commercials at 98: two groups point up; small traders 79. Price 65.6 is at the bottom of its range (1%), −36% in 13 weeks, part of it the Aug → Oct contract roll on this unadjusted chart. The <b>11 Dec – 11 Mar buy window (12/15)</b> starts in seven weeks.',
+  eurusd: '<b>3-year record spec short</b> (index 1, net −135K; specs trimmed only 3K shorts) with commercials at 98. Price 1.1204 sits in the bottom 10% of its 52-week range. <b>Seasonality conflicts for nine more days</b>: the sell window (12/15) ends 2 Nov, and the 23 Nov – 31 Dec buy window (11/15) is where COT and the calendar line up.',
+  gbpusd: 'Specs covered 27K shorts and the index rose from 0 to 11, still <b>crowded short</b>; commercials at 90 and small traders at 14, so all three groups point up. Price 1.3375 is mid-range (43% of 52 weeks). No window in play now; the buy window from 25 Nov (10/15) agrees with COT.',
+  usdjpy: 'In USD/JPY terms specs read 30 and commercials 67 (yen futures: specs net long 70K yen, 20K more this week). Not extreme on the 3-year lookback, but both are on shorter ones, a <b>2/3 buy lean</b>. That <b>agrees with the 27 Aug – 25 Nov buy window, the strongest on the board (14/15, 5/5)</b>. Price 156.81 is down 4.3% over 13 weeks, mid-range (42%).',
+  usdcad: 'In USD/CAD terms specs read 48 and commercials 47, mid-range; only <b>small traders are at an extreme, 86 (crowded long USD/CAD, i.e. short CAD)</b>, a weak sell lean when faded. That <b>conflicts with the 8 Sep – 27 Nov buy window (13/15)</b>. Price 1.4004 is at 64% of its 52-week range.',
+  audusd: '<b>Crowded short</b> (index 0) after specs added another 10K shorts; commercials at 99, so all three groups point up. Price 0.7038 has climbed to 72% of its 52-week range while specs kept selling. No seasonal window now or in the next 8 weeks, so this is a COT-only read.',
+  dxy:    '<b>Specs crowded long (81, up from 75) and commercials at their short extreme (19)</b>, a 2/3 sell lean. Price 101.81 is high in its 52-week range (85%). The <b>bearish spec divergence from the 13 Oct report is still live</b>. The 24 Aug – 1 Nov buy window (12/15) ends next week and the 23 Nov – 31 Dec sell window (11/15) lines up with COT. The DXY divergence record is weak, so read it through EUR, GBP and AUD.',
+  xauusd: 'Mid-range (specs 37, commercials 56) with specs trimming another 8K. Price 4008 is in the bottom 6% of its 52-week range, so no positioning read despite the fall. The short 30 Sep – 26 Oct buy window (10/15) ends Monday; the <b>26 Nov – 11 Feb buy window (13/15, 5/5 last five years)</b> is the one to watch.',
+  xagusd: '<b>Specs crowded short (14) and commercials crowded long (87)</b>, both more stretched than last week. Price 53.71 is down 8.4% in 13 weeks, near the bottom of its 52-week range (10%), which fits a bullish COT lean. No window now; the <b>29 Nov – 21 Feb buy window (12/15)</b> lines up with COT. Silver\'s past windows did worse than random in walk-forward tests, so treat this as timing context only.',
+  usoil:  'Specs slipped to 19, <b>now at a crowded short</b>, with commercials at 78, even though crude is up 15.6% in 13 weeks (75% of its 52-week range): specs have not chased the rally. COT leans buy (2/3), against the <b>8 Oct – 29 Nov sell window (11/15)</b>; the 9 Dec – 2 Mar buy window (12/15) agrees with COT. Crude\'s windows did worse than random in walk-forward tests, so weight them lightly.',
+  ndx:    '<b>Specs crowded long (92)</b>, commercials at 6. Price 28,958 sits at 72% of its 52-week range. Treat it as a crowding risk flag for longs, not a short signal: COT does not work for indices. Valuation (45, neutral) is the read here, and it is not cheap. Seasonally the <b>3 Oct – 12 Nov buy window (12/15)</b> is in play and another starts 21 Nov (13/15); index windows are lifted by the long uptrend.',
+  us2000: 'Specs covered another 19K shorts (index 28 → 44), well clear of the crowded-short zone. Price 2776 is down 5.3% over 13 weeks, at 62% of its 52-week range. Valuation 37 (neutral, the cheapest of the four indices) inside the <b>1 Oct – 27 Dec buy window (12/15)</b>.',
+  us500:  'Specs leaning short (28, net −143K) with commercials at 68; COT does not drive indices. Price 7624 sits high in its 52-week range (86%). Valuation 49, neutral. The <b>30 Sep – 27 Dec buy window (13/15, 5/5)</b> is in play.',
+  us30:   'Specs 71 and commercials 26, short of an extreme on the 3-year lookback. Thin market (90K OI); treat it as a watch item only. Valuation 46, neutral. Seasonally it is in the <b>30 Sep – 27 Dec buy window (13/15, 5/5)</b>.',
+  audjpy: '<b>Pick: COT and season agree.</b> Specs read 15 (AUD specs at a 3-year record short vs mid-range yen specs at 70; faded = buy) and commercials 83 (99 vs 33, followed = buy). Price 110.08 sits at 70% of its 52-week range after a 3.7% 13-week dip. Inside the <b>2 Oct – 25 Nov buy window (13/15, 5/5)</b>. Past cases: 53% vs 40% random (n=106), the best-supported pick.',
+  nzdjpy: '<b>Pick: COT and season agree.</b> Specs read 19 (NZD specs 7 vs yen 70) and commercials 79. Price 89.15 is down 6.1% in 13 weeks, low in its range (34%). Inside the <b>28 Aug – 21 Nov buy window (13/15, 5/5)</b>. Past cases: 52% vs 36% random (n=92). Same theme as AUDJPY: one yen bet, not two.',
+  nzdchf: '<b>Pick: COT and season agree.</b> Specs read 20 (NZD 7 vs franc 68) and commercials 68, extreme for two groups on shorter lookbacks. Price 0.4661 is mid-range (58%). The <b>19 Oct – 13 Jan buy window (11/15)</b> is in its first week. Past cases: 49% vs 30% random (n=71).',
+  eurchf: '<b>Pick: COT only.</b> Specs read 16 (EUR specs at a record short vs franc specs at 68; faded = buy) with commercials at 72. Price 0.9186 is mid-range (40%). No window now; a 10/15 sell window from 18 Nov runs the other way, so this is a short-dated read. Past cases: 43% vs 27% random (n=51), the widest gap among the picks.',
+  eurjpy: 'Specs 16 and commercials 83 both point up, and the <b>10 Aug – 7 Nov buy window (12/15, 5/5)</b> agrees, but it ends in two weeks. Price 175.70 is at the bottom of its range (5%) after a 5.7% drop. <b>The past edge here is thin</b> (41% vs 36% random, n=98), so AUDJPY or NZDJPY are better ways to express the yen theme.',
+  audcad: 'The weakest pick: only one group at an extreme (AUD specs at 0 vs mid-range CAD specs at 52; 3-year relative index 24). The <b>27 Sep – 15 Nov buy window (10/15)</b> is soft (5/10 over ten years, 2/5 over five). Past cases: 50% vs 36% random, but only n=16. Price 0.9830 is high in its range (81%).',
+};
+
+document.querySelectorAll('.bind-row').forEach(el => el.addEventListener('click', () => {
+  if (!DATA) return;
+  active = el.dataset.key;
+  render();
+  document.querySelector('.board').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+}));
+
+let DATA = null;
+// USDJPY / USDCAD: the CFTC contract is the yen / Canadian-dollar future, so its raw index runs AGAINST the pair's
+// candles (specs long yen = bearish USDJPY). Shown in the pair's direction instead: index 100 - x and nets negated,
+// so 100 = that group is as long USD vs JPY / CAD as in 3 years, and every chart reads like EURUSD's.
+function toPairDirection(json){
+  Object.values(json).forEach(d => {
+    if (!d || d.cross || d.pair_sign !== -1 || d._pair) return;
+    const c = d.cot;
+    ['noncommercial', 'commercial', 'nonreportable'].forEach(k => { if (c[k]) c[k] = c[k].map(v => v == null ? v : 100 - v); });
+    ['noncommercial_net', 'commercial_net', 'nonreportable_net'].forEach(k => { if (c[k]) c[k] = c[k].map(v => v == null ? v : -v); });
+    d._pair = true;
+  });
+  return json;
+}
+let active = SYMBOLS[0].key;
+let priceChart, cotChart, candleSeries, lineNoncomm, lineComm, lineNonrept, lineVal;
+let seasonChart, seasonLine, seasonProj, seasonShade;
+// Weeks of empty time axis to the right of the last bar on every pane, so the
+// seasonal path (dashed) shows ~a month ahead. Added as whitespace points on the
+// price + COT series rather than via rightOffset, so each chart's visible range
+// can still be set by real dates and the panes stay aligned.
+const FUTURE_WEEKS = 5;
+function addDays(str, n){
+  const [y, m, d] = str.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+const futureDates = last => Array.from({ length:FUTURE_WEEKS }, (_, k) => addDays(last, 7 * (k + 1)));
+let SEASON = null;
+// Per-pane crosshair targets: { chart, series, dates(), valueAt(i) } — filled in initCharts().
+let PANES = [];
+let syncing = false;
+
+function css(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+function chartColors(){
+  return {
+    ink: css('--ink'), ink2: css('--ink-2'), muted: css('--muted'),
+    hairline: css('--hairline'), surface: css('--surface'),
+    up: css('--candle-up'), down: css('--candle-down'),
+    cat1: css('--cat-1'), cat2: css('--cat-2'), cat3: css('--cat-3'),
+    short: css('--short'), long: css('--long'), accent: css('--accent'),
+  };
+}
+
+function baseChartOptions(c){
+  return {
+    layout: { background:{ color:c.surface }, textColor:c.ink2, fontFamily:'"IBM Plex Mono", monospace', fontSize:11 },
+    grid: { vertLines:{ color:c.hairline }, horzLines:{ color:c.hairline } },
+    rightPriceScale: { borderColor:c.hairline },
+    timeScale: { borderColor:c.hairline, timeVisible:false },
+    crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+    // Pin the locale explicitly — lightweight-charts otherwise follows the
+    // VIEWER's browser locale for month labels, which is not what you want.
+    localization: {
+      locale: 'en-US',
+      dateFormat: 'MMM \'yy',
+    },
+    // Mouse-wheel zoom is OFF — this chart sits inline in a scrolling report
+    // page, not a full-viewport app. With wheel-zoom on (the library's
+    // default), every ordinary scroll-down over the chart area hijacks the
+    // wheel event to zoom in instead of scrolling the page, and scrolling
+    // back up doesn't cleanly reverse it — it just feels broken. Drag-to-pan
+    // and drag-an-axis-to-zoom stay on for anyone who wants deliberate zoom;
+    // pinch stays on for touch. A "Reset view" control (see resetZoom()) is
+    // the deliberate way back out if a drag-zoom goes too far.
+    handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+    handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: { time: true, price: true } },
+  };
+}
+
+function initCharts(){
+  const c = chartColors();
+  priceChart = LightweightCharts.createChart(document.getElementById('price-chart'), {
+    ...baseChartOptions(c),
+    height: document.getElementById('price-chart').clientHeight,
+  });
+  candleSeries = priceChart.addCandlestickSeries({
+    upColor:c.up, downColor:c.down, borderVisible:false, wickUpColor:c.up, wickDownColor:c.down,
+  });
+
+  cotChart = LightweightCharts.createChart(document.getElementById('cot-chart'), {
+    ...baseChartOptions(c),
+    height: document.getElementById('cot-chart').clientHeight,
+  });
+  // lastValueVisible:false on all three — otherwise each line's own axis label
+  // collides with the 20/50/80 threshold labels below.
+  lineNoncomm = cotChart.addLineSeries({ color:c.cat1, lineWidth:2, priceLineVisible:false, lastValueVisible:false });
+  lineComm    = cotChart.addLineSeries({ color:c.cat2, lineWidth:2, priceLineVisible:false, lastValueVisible:false });
+  lineNonrept = cotChart.addLineSeries({ color:c.cat3, lineWidth:2, priceLineVisible:false, lastValueVisible:false });
+  // valuation (chart_data.py "valuation", Seasonality/valuation.py): on the PRICE pane, own overlay scale fixed to
+  // 0-100 and squeezed into the bottom quarter, sampled at the candle weeks so it adds no extra time points
+  lineVal = priceChart.addLineSeries({ color:c.ink2, lineWidth:2, lineStyle:1, priceLineVisible:false, lastValueVisible:false,
+    crosshairMarkerVisible:false, priceScaleId:'val', autoscaleInfoProvider:() => ({ priceRange:{ minValue:0, maxValue:100 } }) });
+  priceChart.priceScale('val').applyOptions({ scaleMargins:{ top:0.76, bottom:0.02 } });
+  lineVal.createPriceLine({ price:80, color:c.short, lineWidth:1, lineStyle:2, axisLabelVisible:false });
+  lineVal.createPriceLine({ price:20, color:c.long, lineWidth:1, lineStyle:2, axisLabelVisible:false });
+
+  // Fixed -20..120 scale so a mid-range reading never LOOKS like it's at an edge.
+  const fixedRange = () => ({ priceRange:{ minValue:-20, maxValue:120 } });
+  lineNoncomm.applyOptions({ autoscaleInfoProvider: fixedRange });
+  lineComm.applyOptions({ autoscaleInfoProvider: fixedRange });
+  lineNonrept.applyOptions({ autoscaleInfoProvider: fixedRange });
+
+  // No `title` — lightweight-charts renders a price line's title as a filled
+  // pill that intrudes LEFTWARD from the axis into the plot area (not just an
+  // axis-gutter tick), sized to the text. "80 · crowded long" was wide enough
+  // to sit directly on top of the series lines near the right edge, right
+  // where the current reading matters most. axisLabelVisible alone still
+  // shows the plain number on the axis; the crowded-long/short meaning is
+  // already carried by the legend caption and the methodology section below.
+  lineNoncomm.createPriceLine({ price:80, color:c.long, lineWidth:1, lineStyle:0, axisLabelVisible:true });
+  lineNoncomm.createPriceLine({ price:50, color:c.muted, lineWidth:1, lineStyle:0, axisLabelVisible:true });
+  lineNoncomm.createPriceLine({ price:20, color:c.short, lineWidth:1, lineStyle:0, axisLabelVisible:true });
+
+  // ---- Seasonality pane: a third chart on the SAME time axis as price + COT ----
+  // The 15-yr average path is laid over every calendar year at the price bars'
+  // own dates (so the crosshair/visible-range sync below just works), with the
+  // seasonal windows shaded by a histogram on a hidden 0..1 overlay scale.
+  seasonChart = LightweightCharts.createChart(document.getElementById('season-chart'), {
+    ...baseChartOptions(c),
+    height: document.getElementById('season-chart').clientHeight,
+  });
+  // Window bands = one area series at value 1 on every bar of a hidden 0..1
+  // overlay scale, coloured per point: BUY / SELL tint inside a window,
+  // transparent outside. (A histogram drew each weekly bar as a thin stripe
+  // with gaps; whitespace points don't break an area fill in this version,
+  // so per-point colour is what makes the bands solid with clean edges.)
+  seasonShade = seasonChart.addAreaSeries({
+    priceScaleId:'shade', priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false,
+    lineVisible:false, lineWidth:1, lineColor:'rgba(0,0,0,0)',
+    topColor:'rgba(0,0,0,0)', bottomColor:'rgba(0,0,0,0)',
+    autoscaleInfoProvider: () => ({ priceRange:{ minValue:0, maxValue:1 } }),
+  });
+  seasonChart.priceScale('shade').applyOptions({ scaleMargins:{ top:0, bottom:0 }, visible:false });
+  seasonLine = seasonChart.addLineSeries({
+    color:c.ink, lineWidth:2, priceLineVisible:false, lastValueVisible:false,
+    priceFormat:{ type:'custom', minMove:0.01, formatter: v => (v >= 0 ? '+' : '') + v.toFixed(1) + '%' },
+  });
+  seasonLine.createPriceLine({ price:0, color:c.muted, lineWidth:1, lineStyle:2, axisLabelVisible:false });
+  // The next FUTURE_WEEKS of the seasonal path, dashed — what the average year does from here.
+  seasonProj = seasonChart.addLineSeries({
+    color:c.ink, lineWidth:2, lineStyle:2, priceLineVisible:false, lastValueVisible:false,
+    crosshairMarkerVisible:false, priceFormat:{ type:'custom', minMove:0.01, formatter: v => (v >= 0 ? '+' : '') + v.toFixed(1) + '%' },
+  });
+
+  // Same right-axis width on all three panes, so their plot areas (and the
+  // synced crosshair) line up vertically regardless of label length
+  // ("30,883.00" vs "120.00" vs "+1.2%").
+  [priceChart, cotChart, seasonChart].forEach(ch => ch.applyOptions({ rightPriceScale:{ minimumWidth:76 } }));
+
+  // Sync by TIME range, not logical (bar-index) range — the series can
+  // have different bar counts (MT5 export depth varies per symbol), so the
+  // same logical index means a different calendar date in each chart's own
+  // index space. Confirmed the hard way: syncing by index put the panes
+  // literally years apart. setVisibleRange/subscribeVisibleTimeRangeChange
+  // resolve against actual dates in each chart independently, so they stay
+  // aligned regardless of length mismatch.
+  const allCharts = () => [priceChart, cotChart, seasonChart];
+  function sync(range, source){
+    if (syncing || !range) return;
+    syncing = true;
+    allCharts().forEach(ch => {
+      if (ch === source) return;
+      if (ch === seasonChart && document.getElementById('season-pane').hidden) return;
+      try { ch.timeScale().setVisibleRange(range); } catch (e) { console.warn('range sync failed', e); }
+    });
+    syncing = false;
+  }
+  allCharts().forEach(ch => ch.timeScale().subscribeVisibleTimeRangeChange(r => sync(r, ch)));
+
+  // Crosshair sync — hovering (or dragging) on any pane draws a matching
+  // vertical line on the others, so a peak/turn in price, the COT lines and
+  // the seasonal path are easy to line up by eye. Two things make this
+  // trickier than it looks:
+  // (1) `param.time` can come back as a business-day OBJECT ({year,month,day})
+  // rather than the original date string, so it has to be re-stringified
+  // before comparing against our own date arrays; (2) price bars and COT bars
+  // fall on different weekdays (Monday-ish vs. Tuesday), so the source's
+  // exact time usually isn't a real bar on the TARGET chart at all — asking
+  // a chart to crosshair a time with no bar on it is the same class of bug
+  // that broke setVisibleRange earlier ("Value is null"). Fix: snap to the
+  // nearest real bar time in the TARGET's own series before calling
+  // setCrosshairPosition, using that bar's own value for the horizontal line.
+  function timeToStr(t){
+    if (typeof t === 'string') return t;
+    if (t && typeof t === 'object' && 'year' in t) {
+      return `${t.year}-${String(t.month).padStart(2,'0')}-${String(t.day).padStart(2,'0')}`;
+    }
+    return null;
+  }
+  function nearestIndex(dates, tStr){
+    let lo = 0, hi = dates.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (dates[mid] < tStr) lo = mid + 1; else hi = mid;
+    }
+    if (lo > 0) {
+      const prev = Math.abs(new Date(dates[lo - 1]) - new Date(tStr));
+      const curr = Math.abs(new Date(dates[lo]) - new Date(tStr));
+      if (prev < curr) return lo - 1;
+    }
+    return lo;
+  }
+  const priceDates = () => DATA[active].price.map(p => p.t);
+  PANES = [
+    { chart:priceChart,  series:() => candleSeries, dates:priceDates,                    valueAt:i => DATA[active].price[i].c },
+    { chart:cotChart,    series:() => lineNoncomm,  dates:() => DATA[active].cot.dates,  valueAt:i => DATA[active].cot.noncommercial[i] },
+    { chart:seasonChart, series:() => seasonLine,   dates:() => SEASON_PTS.map(p => p.time), valueAt:i => SEASON_PTS[i].value,
+      enabled:() => SEASON_PTS.length > 0 },
+  ];
+  let crosshairSyncing = false;
+  PANES.forEach(src => src.chart.subscribeCrosshairMove(param => {
+    if (crosshairSyncing || !DATA) return;
+    crosshairSyncing = true;
+    const tStr = timeToStr(param.time);
+    PANES.forEach(p => {
+      if (p === src || (p.enabled && !p.enabled())) return;
+      try {
+        if (!tStr) { p.chart.clearCrosshairPosition(); return; }
+        const dates = p.dates();
+        const idx = nearestIndex(dates, tStr);
+        p.chart.setCrosshairPosition(p.valueAt(idx), dates[idx], p.series());
+      } catch (e) { console.warn('crosshair sync failed', e); }
+    });
+    seasonReadout(tStr);
+    cotReadout(tStr);
+    crosshairSyncing = false;
+  }));
+
+  function resizeAll(){
+    [['price-chart', priceChart], ['cot-chart', cotChart], ['season-chart', seasonChart]].forEach(([id, ch]) => {
+      const el = document.getElementById(id);
+      if (el.clientWidth) ch.resize(el.clientWidth, el.clientHeight);
+    });
+  }
+  window.addEventListener('resize', resizeAll);
+  window.resizeAll = resizeAll;
+
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    const nc = chartColors();
+    const layout = { layout:{ background:{ color:nc.surface }, textColor:nc.ink2 }, grid:{ vertLines:{ color:nc.hairline }, horzLines:{ color:nc.hairline } }, rightPriceScale:{ borderColor:nc.hairline }, timeScale:{ borderColor:nc.hairline } };
+    priceChart.applyOptions(layout);
+    cotChart.applyOptions(layout);
+    seasonChart.applyOptions(layout);
+    candleSeries.applyOptions({ upColor:nc.up, downColor:nc.down, wickUpColor:nc.up, wickDownColor:nc.down });
+    lineNoncomm.applyOptions({ color:nc.cat1 });
+    lineComm.applyOptions({ color:nc.cat2 });
+    lineNonrept.applyOptions({ color:nc.cat3 });
+    lineVal.applyOptions({ color:nc.ink2 });
+    seasonLine.applyOptions({ color:nc.ink });
+    seasonProj.applyOptions({ color:nc.ink });
+    if (DATA) { syncing = true; setSeasonData(); syncing = false; }
+  });
+}
+
+// Generated one-liner for crosses without a hand-written takeaway (only the picks have one).
+function crossTake(d){
+  const c = d.cot, v = k => c[k].at(-1), b = d.base, q = d.quote;
+  const ext = [['Specs', 'noncommercial', -1], ['Commercials', 'commercial', 1], ['Small traders', 'nonreportable', -1]]
+    .filter(([, k]) => v(k) >= 80 || v(k) <= 20)
+    .map(([lab, k, mode]) => `${lab} ${v(k).toFixed(0)} (${(v(k) >= 80 ? 1 : -1) * mode > 0 ? 'buy' : 'sell'})`);
+  const legs = `specs legs ${b} ${c.legs.noncommercial[b].at(-1).toFixed(0)} vs ${q} ${c.legs.noncommercial[q].at(-1).toFixed(0)}`;
+  return ext.length
+    ? `Relative COT at an extreme on the 3-year lookback: <b>${ext.join(', ')}</b>; ${legs}. Not one of this week\'s picks. The seasonal readout above shows the calendar side.`
+    : `No relative COT extreme on the 3-year lookback (specs ${v('noncommercial').toFixed(0)}, commercials ${v('commercial').toFixed(0)}, small traders ${v('nonreportable').toFixed(0)}); ${legs}. The seasonal readout above shows the calendar side.`;
+}
+
+function fmtSigned(n){ const s = n < 0 ? '−' : '+'; return s + Math.abs(Math.round(n)).toLocaleString('en-US'); }
+
+function classify(idx){
+  if (idx >= 80) return 'long';
+  if (idx <= 20) return 'short';
+  if (idx >= 70 || idx <= 30) return 'watch';
+  return 'mid';
+}
+const badgeText = { short:'Crowded short', long:'Crowded long', watch:'Watching', mid:'Mid-range' };
+
+function renderChips(){
+  const wrap = document.getElementById('chips');
+  wrap.innerHTML = SYMBOLS.filter(s => DATA[s.key]).map(s => {
+    const idx = DATA[s.key].cot.noncommercial.at(-1);
+    const cls = classify(idx);
+    return (s.group ? `<span class="chip-group">${s.group}</span>` : '') +
+      `<button class="chip ${cls}" data-key="${s.key}" aria-pressed="${s.key === active}" role="tab">
+      <span class="dot"></span>${s.label}
+    </button>`;
+  }).join('');
+  wrap.querySelectorAll('.chip').forEach(el => el.addEventListener('click', () => {
+    active = el.dataset.key;
+    render();
+  }));
+}
+
+function render(){
+  const meta = SYMBOLS.find(s => s.key === active);
+  const d = DATA[active];
+  const idxSeries = d.cot.noncommercial;
+  // crosses have no net position / open interest (null arrays) - see the d.cross branch below
+  const netSeries = d.cot.noncommercial_net || [];
+  const idx = idxSeries.at(-1);
+  const net = netSeries.at(-1);
+  const netPrev = netSeries.at(-2);
+  const oi = (d.cot.open_interest || []).at(-1);
+  const cls = classify(idx);
+
+  document.getElementById('b-sym').textContent = meta.label;
+  document.getElementById('b-sub').textContent = meta.sub;
+  const badge = document.getElementById('b-badge');
+  badge.className = 'board-badge ' + cls;
+  badge.textContent = badgeText[cls];
+
+  const setK = (id, t) => { document.getElementById(id).textContent = t; };
+  if (d.cross) {
+    const L = d.cot.legs, b = d.base, q = d.quote, last = a => a.at(-1);
+    setK('k-net', `Specs legs ${b} · ${q}`);
+    setK('k-wow', `Commercials legs ${b} · ${q}`);
+    setK('k-idx', 'COT index (relative)');
+    setK('k-oi', `Small traders legs ${b} · ${q}`);
+    const pair = g => `${last(L[g][b]).toFixed(0)} · ${last(L[g][q]).toFixed(0)}`;
+    document.getElementById('s-net').textContent = pair('noncommercial');
+    document.getElementById('s-wow').textContent = pair('commercial');
+    document.getElementById('s-oi').textContent = pair('nonreportable');
+  } else {
+    setK('k-net', 'Net position (non-comm.)'); setK('k-wow', 'WoW Δ'); setK('k-idx', 'COT index'); setK('k-oi', 'Open interest');
+    document.getElementById('s-net').textContent = fmtSigned(net);
+    document.getElementById('s-wow').textContent = fmtSigned(net - netPrev);
+    document.getElementById('s-oi').textContent = oi.toLocaleString('en-US');
+  }
+  document.getElementById('s-idx').textContent = idx.toFixed(0) + '/100';
+  document.getElementById('b-take').innerHTML = TAKEAWAYS[active] || (d.cross ? crossTake(d) : '');
+
+  // setData() on either chart can itself fire a synchronous visible-range-
+  // changed event mid-update (lightweight-charts does this internally) —
+  // that fires OUR sync() handler against the OTHER chart's still-mid-update
+  // state and throws "Value is null" deep inside the library. Guard the
+  // WHOLE data-swap + view-reset block under `syncing`, not just the final
+  // explicit setVisibleRange calls, so no premature cross-chart sync can fire
+  // while either chart is still catching up on the new symbol's data.
+  syncing = true;
+
+  // Force autoScale back on before setting new data — if the viewer ever
+  // dragged the right price axis (a default-enabled interaction), lightweight-
+  // charts locks that scale to a fixed manual range and a later setData() on
+  // a wildly different-magnitude symbol (EURUSD ~1.1 -> XAUUSD ~4000+) will
+  // silently keep rendering at the old, now-irrelevant range.
+  priceChart.priceScale('right').applyOptions({ autoScale: true });
+  candleSeries.setData(d.price.map(p => ({ time:p.t, open:p.o, high:p.h, low:p.l, close:p.c }))
+    .concat(futureDates(d.price.at(-1).t).map(t => ({ time:t }))));
+  lineNoncomm.setData(d.cot.dates.map((t,i) => ({ time:t, value:d.cot.noncommercial[i] }))
+    .concat(futureDates(d.cot.dates.at(-1)).map(t => ({ time:t }))));
+  lineComm.setData(d.cot.dates.map((t,i) => ({ time:t, value:d.cot.commercial[i] })));
+  lineNonrept.setData(d.cot.dates.map((t,i) => ({ time:t, value:d.cot.nonreportable[i] })));
+  const va = d.valuation && !d.cross ? d.valuation : null;
+  lineVal.setData(va ? va.dates.map((t,i) => va.avg[i] == null ? { time:t } : { time:t, value:va.avg[i] }) : []);
+  document.querySelectorAll('.val-leg').forEach(el => { el.hidden = !va; });
+  // candles above the valuation band (bottom quarter of the price pane) when it is drawn
+  priceChart.priceScale('right').applyOptions({ scaleMargins:{ top:0.08, bottom: va ? 0.27 : 0.08 } });
+  renderValuation(va);
+  setSeasonData();
+  drawDivergences(d);
+  cotReadout(null);
+
+  applyDefaultView();
+  syncing = false;
+
+  renderSeasonText();
+  renderChips();
+}
+
+// Valuation note under the chart: latest reading, per-reference values, and the tested record for this market.
+function renderValuation(va){
+  const el = document.getElementById('b-val');
+  if (!va) { el.hidden = true; return; }
+  const i = va.avg.length - 1;
+  const name = k => k === 'ZN' ? 'T-note' : k === 'GOLD' ? 'gold' : k;
+  const v = va.avg[i];
+  if (v == null) { el.hidden = true; return; }
+  const st = v <= 20 ? 'cheap' : v >= 80 ? 'rich' : 'neutral';
+  const refs = va.refs.map(k => `${name(k)} ${Math.round(va[k][i])}`).join(', ');
+  el.hidden = false;
+  el.innerHTML = `<b>Valuation · ${Math.round(v)} ${st}</b> (13-week change vs ${refs}; dotted line at the bottom of the price chart, 20 / 80 dashed). `
+    + va.note.charAt(0).toUpperCase() + va.note.slice(1) + '.'
+    + ' For stock indices this is the read in place of COT.';
+}
+
+// Large-spec divergence (chart_data.py "divergences", rule in Seasonality/cot_divergence.py): text only, in the
+// note under the chart - no lines or markers on the panes.
+function drawDivergences(d){
+  const dv = d.cross ? null : d.divergences;          // null for crosses and the US stock indices
+  const ev = dv && dv.events ? dv.events : [];
+  const note = document.getElementById('b-div');
+  note.hidden = !!d.cross;
+  if (d.cross) return;
+  if (!dv) { note.innerHTML = 'Spec divergence is not used for stock indices: COT does not work for indices (interest rates drive them).'; return; }
+  const last = ev.at(-1);
+  const rec = dv.note.charAt(0).toUpperCase() + dv.note.slice(1) + '.';
+  if (!last) { note.innerHTML = `No spec divergence in this window. <span>${rec}</span>`; return; }
+  const ago = Math.round((Date.now() - Date.parse(last.date + 'T00:00:00Z')) / (7 * 864e5));   // full dates, not day-of-year
+  const hiLo = last.side === 'bearish' ? 'high' : 'low';
+  const px = v => String(Number(v.toPrecision(5)));
+  note.innerHTML = `<b>Spec divergence · ${last.side}</b> · fired on the ${fmtDate(last.date)} report (${ago} weeks ago): `
+    + `price ${hiLo} ${px(last.price)} (${fmtDate(last.end_date)}) beyond the ${fmtDate(last.swing_date)} ${hiLo} ${px(last.swing_price)} `
+    + `while large specs ${last.side === 'bearish' ? 'fell' : 'rose'} from ${last.spec_peak.toFixed(0)} to ${last.spec_now.toFixed(0)}; commercials ${last.comm.toFixed(0)}. ${ev.length > 1 ? `${ev.length} divergences in this window. ` : ''}${rec} `
+    + 'Context for the side to look for a fresh zone, not a trade on its own.';
+}
+
+// Price and COT arrays can have different lengths (MT5 export depth varies
+// per symbol) — a shared "last N bars" LOGICAL-INDEX range is wrong on two
+// counts: it can request an out-of-range window on the shorter array, and
+// even in-range it can point each pane at a different calendar period
+// (bar-index N-back means something different in a 235-bar array than in a
+// 500-bar one — confirmed by seeing the two panes land years apart).
+// setVisibleRange (TIME-based, not index-based) sidesteps both: each chart
+// resolves the same {from,to} calendar dates against its own bars
+// independently, correctly, regardless of the two series' relative length
+// or lightweight-charts' internal bar-count timing after setData(). Doesn't
+// touch `syncing` itself — callers (render(), resetZoom()) own that guard.
+function applyDefaultView(){
+  const d = DATA[active];
+  // `to` = each chart's own last time-axis point, i.e. the last FUTURE_WEEKS whitespace slot
+  const cotLastDate = futureDates(d.cot.dates[d.cot.dates.length - 1]).at(-1);
+  const priceLastDate = futureDates(d.price[d.price.length - 1].t).at(-1);
+  const cutoff = new Date(cotLastDate);
+  cutoff.setDate(cutoff.getDate() - 180 * 7); // ~180 weeks back
+  const cutoffStr = cutoff.toISOString().slice(0, 10);
+
+  // Each chart's `to` uses ITS OWN last bar's actual date — candle bars and
+  // COT report dates fall on different weekdays (Monday-ish vs. Tuesday), and
+  // asking a chart to show a `to` date past its own last real bar threw a
+  // hard "Value is null" error from inside lightweight-charts. try/catch as a
+  // last-resort safety net too: a bad zoom request should never blank the
+  // whole board.
+  try { priceChart.timeScale().setVisibleRange({ from: cutoffStr, to: priceLastDate }); } catch (e) { console.warn('price setVisibleRange failed', e); }
+  try { cotChart.timeScale().setVisibleRange({ from: cutoffStr, to: cotLastDate }); } catch (e) { console.warn('cot setVisibleRange failed', e); }
+  // The seasonal pane is plotted on the price bars' dates, so it shares the price chart's `to`.
+  if (SEASON_PTS.length) {
+    try { seasonChart.timeScale().setVisibleRange({ from: cutoffStr, to: SEASON_PTS[SEASON_PTS.length - 1].time }); } catch (e) { console.warn('season setVisibleRange failed', e); }
+  }
+}
+
+// Deliberate way back out of any drag/pinch zoom that went too far — wheel
+// zoom is off (see baseChartOptions), so this is the one-click undo for
+// whatever axis-drag or pinch state a viewer got themselves into.
+function resetZoom(){
+  syncing = true;
+  applyDefaultView();
+  syncing = false;
+}
+document.getElementById('reset-zoom').addEventListener('click', resetZoom);
+
+// ---- seasonality (optional season_board.json from Seasonality/export_board_season.py) ----
+// Pane = the 15-yr average path laid over each calendar year at the price bars' dates, seasonal
+// windows shaded behind it, a "now" marker on the current week. Readout = window in play now,
+// the next one, and where the hovered week (or today) sits in the seasonal cycle.
+// Symbols missing from the JSON (none at present) hide the pane and show a one-line note.
+let SEASON_PTS = [];   // [{ time, value, idx }] for the active symbol, on price-bar dates
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+// Day of year 0..364 on the database's no-Feb-29 calendar (matches doy() in make_reports.py).
+function dayIdx(str){
+  const [y, m, d] = str.split('-').map(Number);
+  const n = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 1)) / 864e5);
+  const leap = (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  return Math.max(0, Math.min(364, n - (leap && m > 2 ? 1 : 0)));
+}
+function todayStr(){ const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`; }
+function fmtDate(str){ const [y, m, d] = str.split('-').map(Number); return `${d} ${MON[m-1]} ${y}`; }
+function hexA(hex, a){
+  const h = hex.replace('#', '');
+  if (h.length !== 6) return hex;
+  return `rgba(${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)},${a})`;
+}
+function inWin(w, t){ return (t - w.s + 365) % 365 <= (w.e - w.s + 365) % 365; }
+function winTxt(w){
+  return `<span class="tag ${w.trade === 'BUY' ? 'buy' : 'sell'}">${w.trade}</span> ${w.start} – ${w.end} · ` +
+         `<b style="color:var(--ink)">${w.w15}/15</b> <span style="color:var(--muted)">(10y ${w.w10}/10 · 5y ${w.w5}/5)</span>`;
+}
+function seasonFor(){ const s = SEASON && SEASON.markets[active]; return s && s.path15d && s.path15d.length ? s : null; }
+
+// Called inside render()'s `syncing` guard, like the other setData() calls.
+function setSeasonData(){
+  const s = seasonFor();
+  const pane = document.getElementById('season-pane');
+  document.querySelectorAll('.season-leg').forEach(el => { el.hidden = !s; });
+  if (!s) {
+    SEASON_PTS = [];
+    seasonLine.setData([]); seasonProj.setData([]); seasonShade.setData([]); seasonLine.setMarkers([]);
+    pane.hidden = true;
+    return;
+  }
+  const wasHidden = pane.hidden;
+  pane.hidden = false;
+  if (wasHidden) window.resizeAll();
+
+  const c = chartColors();
+  const bars = DATA[active].price;
+  const tToday = dayIdx(todayStr()), thisYear = new Date().getFullYear();
+  // Real weeks on the price bars' dates, then FUTURE_WEEKS projected weeks on the
+  // same weekday as the price chart's whitespace slots.
+  const pt = (t, future) => {
+    const i = dayIdx(t);
+    // the weekly candle closes ~Friday, so read the path at the end of its week
+    return { time:t, idx:i, value:s.path15d[Math.min(364, i + 4)], future };
+  };
+  SEASON_PTS = bars.map(b => pt(b.t, false)).concat(futureDates(bars.at(-1).t).map(t => pt(t, true)));
+  // Each year restarts at 0 %: hide the Dec→Jan jump by making the points on
+  // either side of a year boundary transparent (whichever end of a segment
+  // lightweight-charts takes the colour from, the jump stays undrawn).
+  const yearOf = t => t.slice(0, 4);
+  const lineData = SEASON_PTS.map((p, k) => {
+    const edge = (k > 0 && yearOf(SEASON_PTS[k-1].time) !== yearOf(p.time)) ||
+                 (k < SEASON_PTS.length - 1 && yearOf(SEASON_PTS[k+1].time) !== yearOf(p.time));
+    return edge ? { time:p.time, value:p.value, color:'rgba(0,0,0,0)' } : { time:p.time, value:p.value };
+  });
+  const nReal = bars.length;
+  seasonLine.setData(lineData.slice(0, nReal));
+  seasonProj.setData(lineData.slice(nReal - 1));   // starts at the current week so the dash joins the solid line
+  // Window shading: brighter for the window instance the current week is in.
+  const clear = 'rgba(0,0,0,0)';
+  seasonShade.setData(SEASON_PTS.map(p => {
+    const mid = Math.min(364, p.idx + 3);
+    const w = s.windows.find(w => inWin(w, mid));
+    if (!w) return { time:p.time, value:1, topColor:clear, bottomColor:clear, lineColor:clear };
+    const live = Number(yearOf(p.time)) === thisYear && inWin(w, tToday) &&
+                 Math.abs(p.idx - tToday) <= ((w.e - w.s + 365) % 365);
+    const col = hexA(w.trade === 'BUY' ? c.long : c.short, live ? 0.30 : 0.14);
+    return { time:p.time, value:1, topColor:col, bottomColor:col, lineColor:clear };
+  }));
+  const last = SEASON_PTS[nReal - 1];
+  seasonLine.setMarkers([{ time:last.time, position:'aboveBar', color:c.accent, shape:'arrowDown', text:'now' }]);
+  document.getElementById('season-label').textContent = `Seasonality · 15-yr avg path ${SEASON.years} · % from 1 Jan`;
+}
+
+function renderSeasonText(){
+  const el = document.getElementById('b-season');
+  if (!SEASON) { el.hidden = true; return; }
+  el.hidden = false;
+  const s = seasonFor();
+  if (!s) { el.innerHTML = '<div class="none"><span class="k" style="display:inline">Seasonality</span> · not in the seasonality database yet (FX, DXY, metals, crude and US indices only)</div>'; return; }
+  const t = dayIdx(todayStr());
+  const now = s.windows.filter(w => inWin(w, t));
+  const nxt = s.windows.filter(w => !inWin(w, t)).map(w => ({ w, d:(w.s - t + 365) % 365 })).sort((a, b) => a.d - b.d)[0];
+  el.innerHTML =
+    `<div class="row"><span class="k">Now</span>${now.length ? now.map(winTxt).join('<br>') : '<span style="color:var(--muted)">no window in play</span>'}</div>` +
+    `<div class="row"><span class="k">Next</span>${nxt ? winTxt(nxt.w) + ` <span style="color:var(--muted)">· in ${nxt.d} d</span>` : '—'}</div>` +
+    `<div class="row cursor" id="season-cursor"></div>`;
+  seasonReadout(null);
+}
+
+// Line labels on the COT pane: each group's index at the hovered week (tStr), or the latest report for null.
+function cotReadout(tStr){
+  const out = document.getElementById('cot-label');
+  const d = DATA && DATA[active];
+  if (!out || !d) return;
+  const ds = d.cot.dates;
+  let i = ds.length - 1;
+  if (tStr) while (i > 0 && ds[i] > tStr) i--;
+  const f = v => v == null ? '—' : Math.round(v);
+  out.innerHTML = `<b style="color:var(--cat-1)">Specs ${f(d.cot.noncommercial[i])}</b>` +
+    `<b style="color:var(--cat-2)">Comm ${f(d.cot.commercial[i])}</b>` +
+    `<b style="color:var(--cat-3)">Small ${f(d.cot.nonreportable[i])}</b>`;
+}
+
+// Where a date sits in the seasonal cycle. tStr = hovered bar date, or null for today.
+function seasonReadout(tStr){
+  const out = document.getElementById('season-cursor');
+  const s = seasonFor();
+  if (!out || !s) return;
+  const str = tStr || todayStr();
+  const i = dayIdx(str);
+  const v = s.path15d[i];
+  const w = s.windows.find(w => inWin(w, i));
+  let where;
+  if (w) {
+    const len = (w.e - w.s + 365) % 365 + 1, k = (i - w.s + 365) % 365 + 1;
+    where = `inside ${winTxt(w)} <span style="color:var(--muted)">· day ${k} of ${len}</span>`;
+  } else {
+    const nx = s.windows.map(w => ({ w, d:(w.s - i + 365) % 365 })).sort((a, b) => a.d - b.d)[0];
+    where = `between windows <span style="color:var(--muted)">· next ${nx.w.trade} ${nx.w.start} in ${nx.d} d</span>`;
+  }
+  out.innerHTML = `<span class="k">${tStr ? 'At cursor' : 'This week'} · ${fmtDate(str)}</span>` +
+    `Avg path <b style="color:var(--ink)">${v >= 0 ? '+' : ''}${v.toFixed(2)}%</b> YTD · ${where}`;
+}
+
+// ---- FX dealer ranking (dealer_rank.json from strategies/cot_fx_rank/dealer_rank_live.py; optional)
+function renderDealer(d){
+  const sec = document.getElementById('dealer-sec');
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+  const fmtD = s => new Date(s + 'T12:00:00Z').toLocaleDateString('en-GB', { day:'numeric', month:'short', timeZone:'UTC' });
+  const sign = (x, dp) => (x >= 0 ? '+' : '') + x.toFixed(dp);
+  document.getElementById('dr-head').textContent = `Report ${fmtD(d.report)} (released ${fmtD(d.released)}), prices to ${fmtD(d.data_end)}.`;
+  document.querySelector('#dr-rank tbody').innerHTML = d.ranking.map(r => {
+    const dv = r.dealers - r.prev;
+    return `<tr class="${r.pos}"><td>${r.rank}</td><td>${esc(r.ccy)}</td>` +
+      `<td><span class="dr-bar"><i style="width:${Math.max(2, r.dealers)}%"></i></span>${r.dealers.toFixed(0)}</td>` +
+      `<td class="r">${r.prev.toFixed(0)} <span style="color:var(--muted)">(${sign(dv, 0)})</span></td>` +
+      `<td class="r">${r.comm.toFixed(0)}</td>` +
+      `<td>${r.pos ? `<span class="dr-pos ${r.pos}">${r.pos}</span>` : '<span style="color:var(--muted)">–</span>'}</td></tr>`;
+  }).join('');
+  const xs = document.getElementById('dr-crosses');
+  xs.innerHTML = `<span style="color:var(--muted)">As crosses this week:</span> ` +
+    d.crosses.map(c => `<button type="button" data-key="${esc(c.pair.toLowerCase())}">${esc(c.pair)} ${esc(c.side)}</button>`).join('') +
+    `<br><span style="color:var(--muted)">One bet: long ${esc(d.longs.join(' + '))} against ${esc(d.shorts.join(' + '))}. Click a cross for its chart.</span>`;
+  xs.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    if (!DATA || !DATA[b.dataset.key]) return;
+    active = b.dataset.key; render();
+    document.querySelector('.board').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'start' });
+  }));
+  const a = d.account;
+  document.getElementById('dr-acct').innerHTML = [
+    ['Balance', a.balance.toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 }), ''],
+    ['Return', sign(a.ret_pct, 2) + '%', a.ret_pct >= 0 ? 'pos' : 'neg'],
+    ['Max drawdown', a.max_dd_pct.toFixed(2) + '%', 'neg'],
+    ['Weeks up', `${a.wins} of ${a.weeks}`, ''],
+  ].map(([k, v, c]) => `<div><span>${k}</span><b class="${c}">${v}</b></div>`).join('');
+  const sh = d.shadow;                                     // "No JPY longs" shadow book (optional)
+  document.getElementById('dr-sh-th').hidden = !sh;
+  document.querySelector('#dr-diary tbody').innerHTML = [...d.diary].reverse().map(r =>
+    `<tr><td>${fmtD(r.week_open)}${r.status === 'open' ? ' <span style="color:var(--muted)">open</span>' : ''}</td>` +
+    `<td>${esc(r.longs)}</td><td>${esc(r.shorts)}</td>` +
+    `<td class="r ${r.ret_pct >= 0 ? 'pos' : 'neg'}">${sign(r.ret_pct, 2)}%</td>` +
+    `<td class="r">${r.balance.toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 })}</td>` +
+    (sh && r.shadow_ret_pct != null ? `<td class="r ${r.shadow_ret_pct >= 0 ? 'pos' : 'neg'}"` +
+      (r.shadow_longs !== r.longs ? ` title="long ${esc(r.shadow_longs)} instead">${sign(r.shadow_ret_pct, 2)}%*` : `>${sign(r.shadow_ret_pct, 2)}%`) +
+      `</td>` : '') + `</tr>`).join('');
+  const shp = document.getElementById('dr-shadow');
+  if (sh) {
+    const sa = sh.account;
+    shp.innerHTML = `<b>Shadow, no JPY longs</b> (tracked since ${fmtD(sh.since)}, earlier weeks back-filled): ` +
+      `${sa.balance.toLocaleString('en-US', { minimumFractionDigits:2, maximumFractionDigits:2 })} ` +
+      `(<span class="${sa.ret_pct >= 0 ? 'pos' : 'neg'}">${sign(sa.ret_pct, 2)}%</span>), max drawdown ${sa.max_dd_pct.toFixed(2)}%. ` +
+      `This week long ${esc(sh.longs.join(' + '))}, short ${esc(sh.shorts.join(' + '))}. ` +
+      `<span style="color:var(--muted)">${esc(sh.rule)} Backtest Sharpe ${sh.backtest.sharpe_2008_18} (2008–18), ` +
+      `${sh.backtest.sharpe_2019_26} (2019–26). * = the shadow held a different long that week.</span>`;
+    shp.hidden = false;
+  }
+  const b = d.backtest;
+  document.getElementById('dr-foot').textContent = `Paper account 10,000 from ${fmtD(d.diary_start)}, compounding; the open week is ` +
+    `marked at the last close. Backtest Sharpe ${b.sharpe_2008_18} (2008–18), ${b.sharpe_2019_26} (2019–26), max drawdown ` +
+    `${b.max_dd_pct}%. The book is levered (each currency 0.6–1.3× the balance) to reach 10% annual volatility. ` +
+    `A paper log of a fixed rule, not real money and not advice.`;
+  sec.hidden = false;
+}
+
+initCharts();
+fetch('dealer_rank.json', { cache:'no-cache' }).then(r => r.ok ? r.json() : null).then(d => { if (d) renderDealer(d); })
+  .catch(err => console.error('dealer ranking:', err));
+Promise.all([
+  fetch('chart_data.json', { cache:'no-cache' }).then(r => r.json()),
+  fetch('season_board.json', { cache:'no-cache' }).then(r => r.ok ? r.json() : null).catch(() => null),
+])
+  .then(([json, season]) => { DATA = toPairDirection(json); SEASON = season; render(); })
+  .catch(err => {
+    console.error('COT board render failed:', err);
+    document.getElementById('b-take').textContent = 'Could not load chart data: ' + err;
+  });
+</script>
+
+
+</body></html>

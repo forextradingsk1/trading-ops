@@ -1,0 +1,14 @@
+[Unit]
+Description=Intraday reversal + breakout engine, DRY RUN: 1-minute IB bars -> rule check every minute -> log the orders it would send (strategy-lab/strategies/topdown_intraday/engine.py)
+After=network-online.target docker.service
+
+[Service]
+WorkingDirectory=%h/trading/strategy-lab
+# ib-gateway-paper-2 (port 4005) has real-time CME / CBOT data; ib-gateway-paper (4002) only delayed (checked 2026-11-16)
+Environment=IB_DATA_PORT=4005
+ExecStart=%h/trading/.venv/bin/python -u strategies/topdown_intraday/engine.py
+Restart=always
+RestartSec=60
+
+[Install]
+WantedBy=default.target

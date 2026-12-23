@@ -1,0 +1,9 @@
+[Unit]
+Description=Paper strategies morning update, Tue-Sat 07:05 Finnish time (the previous trading day's close, Friday's on Saturday)
+
+[Timer]
+OnCalendar=Tue..Sat 07:05 Europe/Helsinki
+Persistent=true
+
+[Install]
+WantedBy=timers.target

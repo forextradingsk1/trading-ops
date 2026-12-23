@@ -1,0 +1,465 @@
+<meta charset="utf-8">
+<title>Seasonal S/D Stocks</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<!--
+  Stocks page of the Seasonal S/D rule (Nasdaq 100 + Helsinki books, long only). Rendered from stocks.json
+  (= strategy-lab/strategies/weekly_sd_zones/live_stocks/latest.json, written by live_stocks.py in the morning run and
+  copied as stocks/index.html + stocks/stocks.json). CSS and chart code follow template.html (the FX / commodity page).
+  Same palette, fonts and chart library as the COT Extremes Board (cot-page-report skill) - keep them aligned.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,440;9..144,560;9..144,640&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<style>
+  /* Layout: one reading column - headline, setup list (the week's work), chart of the selected setup,
+     seasonal slots, trade diary, method. Tokens shared with the COT Extremes Board. */
+  :root{
+    --page:#f9f9f7; --surface:#fcfcfb; --surface-2:#f2f1ec; --ink:#0b0b0b; --ink-2:#52514e; --muted:#898781;
+    --border:rgba(11,11,11,0.10); --hairline:#e1e0d9; --accent:#9c6b32;
+    --short:#e34948; --short-soft:#f8dedd; --long:#2a78d6; --long-soft:#dde8f8;
+    --ok:#1f8a5c; --ok-soft:#dcefe5; --warn:#a8690f; --warn-soft:#f6e9d3;
+    --candle-up:#26a69a; --candle-down:#ef5350; --wzone:#7b4fd0;
+    --display:"Fraunces", Georgia, serif; --sans:"IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono:"IBM Plex Mono", ui-monospace, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+    color-scheme:dark; --page:#0d0d0d; --surface:#1a1a19; --surface-2:#232321; --ink:#ffffff; --ink-2:#c3c2b7;
+    --muted:#8f8d86; --border:rgba(255,255,255,0.12); --hairline:#2c2c2a; --accent:#d3a869;
+    --short:#e66767; --short-soft:rgba(230,103,103,0.16); --long:#3987e5; --long-soft:rgba(57,135,229,0.16);
+    --ok:#3fb37f; --ok-soft:rgba(63,179,127,0.15); --warn:#d9a24a; --warn-soft:rgba(217,162,74,0.16);
+    --wzone:#b196f0; } }
+  :root[data-theme="dark"]{
+    color-scheme:dark; --page:#0d0d0d; --surface:#1a1a19; --surface-2:#232321; --ink:#ffffff; --ink-2:#c3c2b7;
+    --muted:#8f8d86; --border:rgba(255,255,255,0.12); --hairline:#2c2c2a; --accent:#d3a869;
+    --short:#e66767; --short-soft:rgba(230,103,103,0.16); --long:#3987e5; --long-soft:rgba(57,135,229,0.16);
+    --ok:#3fb37f; --ok-soft:rgba(63,179,127,0.15); --warn:#d9a24a; --warn-soft:rgba(217,162,74,0.16);
+    --wzone:#b196f0; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--page); color:var(--ink); font-family:var(--sans);
+    padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px));
+    padding-block:40px 64px; }
+  .wrap{ max-width:1480px; margin:0 auto; display:flex; flex-direction:column; gap:30px; }
+  .eyebrow{ font-family:var(--mono); font-size:12px; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--accent); font-weight:600; display:flex; align-items:center; gap:10px; }
+  .eyebrow::before{ content:""; width:7px; height:7px; border-radius:50%; background:var(--accent); }
+  h1{ font-family:var(--display); font-weight:560; font-size:clamp(30px,5vw,44px); line-height:1.08;
+    letter-spacing:-.01em; margin:12px 0 8px; text-wrap:balance; }
+  h2{ font-family:var(--display); font-weight:560; font-size:23px; margin:0 0 4px; text-wrap:balance; }
+  .dek{ font-size:15.5px; line-height:1.6; color:var(--ink-2); max-width:68ch; margin:0; }
+  .sub{ font-size:13.5px; color:var(--muted); margin:0 0 12px; line-height:1.5; max-width:75ch; }
+  .strip{ display:flex; flex-wrap:wrap; gap:8px 22px; margin-top:18px; padding:12px 0; border-block:1px solid var(--hairline); }
+  .strip div{ display:flex; flex-direction:column; gap:2px; min-width:92px; }
+  .strip b{ font-family:var(--mono); font-size:20px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .strip span{ font-size:11.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  .tbl{ overflow-x:auto; border:1px solid var(--border); border-radius:6px; background:var(--surface); }
+  table{ border-collapse:collapse; width:100%; font-size:13.5px; }
+  th{ text-align:left; font-weight:600; font-size:11.5px; letter-spacing:.06em; text-transform:uppercase;
+    color:var(--muted); padding:9px 8px; border-bottom:1px solid var(--hairline); background:var(--surface-2); white-space:nowrap; }
+  td{ padding:9px 8px; border-bottom:1px solid var(--hairline); vertical-align:top; }
+  tr:last-child td{ border-bottom:0; }
+  td.num{ font-family:var(--mono); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  tbody tr.pick{ cursor:pointer; }
+  tbody tr.pick:hover td{ background:var(--surface-2); }
+  tbody tr.sel td{ background:var(--long-soft); }
+  tbody tr.skip td{ color:var(--muted); }
+  tr.pick:focus-visible{ outline:2px solid var(--accent); outline-offset:-2px; }
+  .mk{ font-weight:700; white-space:nowrap; }
+  .pill{ display:inline-block; padding:1px 8px; border-radius:999px; font:600 11.5px var(--mono); letter-spacing:.04em; white-space:nowrap; }
+  .p-buy{ background:var(--long-soft); color:var(--long); } .p-sell{ background:var(--short-soft); color:var(--short); }
+  .p-ok{ background:var(--ok-soft); color:var(--ok); } .p-warn{ background:var(--warn-soft); color:var(--warn); }
+  .p-mute{ background:var(--surface-2); color:var(--muted); }
+  .p-dl{ color:var(--wzone); border:1px solid var(--wzone); background:transparent; }
+  .p-in{ color:var(--accent); border:1px solid var(--accent); background:transparent; }
+  .acct-lab{ font:600 11px var(--mono); text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin-top:4px; }
+  .acct-lab i{ display:inline-block; width:14px; height:0; border-top:2px solid var(--c); vertical-align:middle; margin-right:6px; }
+  .small{ font-size:12.5px; color:var(--muted); }
+  .card{ border:1px solid var(--border); border-radius:8px; background:var(--surface); padding:16px; display:flex; flex-direction:column; gap:10px; }
+  .card-head{ display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px 16px; align-items:baseline; }
+  .card-head h3{ font-family:var(--display); font-weight:560; font-size:20px; margin:0; }
+  .plan{ font-size:13.5px; color:var(--ink-2); line-height:1.55; }
+  #chart{ width:100%; height:380px; }
+  .tabs{ display:flex; gap:6px; flex-wrap:wrap; margin:0 0 10px; }
+  .tabs button{ font:600 12px var(--mono); padding:4px 12px; border-radius:999px; border:1px solid var(--border); background:var(--surface); color:var(--ink-2); cursor:pointer; }
+  .tabs button[aria-pressed="true"]{ background:var(--ink); color:var(--page); border-color:var(--ink); }
+  .legend{ display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12px; color:var(--muted); }
+  .legend i{ display:inline-block; width:18px; height:0; border-top:2px solid; vertical-align:middle; margin-right:5px; }
+  .note{ font-size:14.5px; line-height:1.6; color:var(--ink-2); max-width:72ch; margin:0; }
+  details{ border-bottom:1px solid var(--hairline); padding:10px 0; }
+  details:last-child{ border-bottom:0; }
+  summary{ cursor:pointer; display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; list-style:none; }
+  summary::-webkit-details-marker{ display:none; }
+  summary::before{ content:"▸"; color:var(--muted); font-size:12px; }
+  details[open] summary::before{ content:"▾"; }
+  details p{ margin:8px 0 0 18px; font-size:13.5px; line-height:1.6; color:var(--ink-2); max-width:80ch; }
+  .tchart{ margin:10px 0 4px 18px; height:280px; }
+  .tlegend{ margin:4px 0 0 18px; font-size:12px; color:var(--muted); }
+  .diary{ border:1px solid var(--border); border-radius:6px; background:var(--surface); padding:4px 14px; }
+  .method{ font-size:13px; line-height:1.65; color:var(--ink-2); max-width:80ch; }
+  .method li{ margin-bottom:4px; }
+  .err{ color:var(--short); font-family:var(--mono); font-size:13px; }
+  @media (max-width:560px){ #chart{ height:300px; } .strip div{ min-width:76px; } }
+  @media (prefers-reduced-motion: reduce){ *{ transition:none!important; } }
+</style>
+
+<div class="wrap">
+  <a href="../" style="display:inline-block;margin:0 0 12px;font-size:13.5px;color:inherit;opacity:.7;text-decoration:none">&larr; Strategy pages</a>
+  <header>
+    <div class="eyebrow" id="eyebrow">Seasonal S/D · stocks</div>
+    <h1 id="headline">Stock setups</h1>
+    <p class="dek" id="dek"></p>
+    <div class="strip" id="strip"></div>
+  </header>
+
+  <section>
+    <h2>Setups</h2>
+    <p class="sub">Long only. The nearest fresh daily demand zone (2-candle base, never touched) per stock, inside an
+      active or starting seasonal BUY window of at least 8/10 winning years, within 5 ATR of price. Limit at the zone's
+      edge, stop at the wick plus a third of the zone, target at the nearest weekly supply (1.5-6R). Gray rows are
+      skipped: under 1.5R of room, or an early entry (the zone sits outside any weekly demand while one waits up to
+      8 ATR below its stop). Click a row for its chart.</p>
+    <div class="tabs" id="tabs"></div>
+    <div class="tbl"><table>
+      <thead><tr><th>Stock</th><th>Book</th><th>Season</th><th>Limit</th><th>Stop</th><th>Target</th>
+        <th>Distance</th><th>Last 4 years</th></tr></thead>
+      <tbody id="setups"></tbody>
+    </table></div>
+    <p class="small" id="stale"></p>
+    <p class="small" id="earlyskip"></p>
+  </section>
+
+  <section>
+    <h2>Watch list</h2>
+    <p class="sub">The same rules, but the zone is 5 to 12 ATR from price: valid, just unlikely to be reached this week.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Stock</th><th>Book</th><th>Season</th><th>Limit</th><th>Stop</th><th>Target</th>
+        <th>Distance</th><th>Last 4 years</th></tr></thead>
+      <tbody id="watch"></tbody>
+    </table></div>
+  </section>
+
+  <section class="card" id="chartcard">
+    <div class="card-head"><h3 id="ctitle">Chart</h3><span class="small" id="cdate"></span></div>
+    <div class="plan" id="cplan"></div>
+    <div id="chart"></div>
+    <div class="legend">
+      <span><i style="border-color:var(--accent)"></i>limit</span>
+      <span><i style="border-color:var(--short);border-top-style:dashed"></i>stop</span>
+      <span><i style="border-color:var(--ok);border-top-style:dashed"></i>target</span>
+      <span><i style="border-color:var(--muted);border-top-style:dotted"></i>daily zone</span>
+      <span><i style="border-color:var(--wzone);border-top-style:dotted"></i>weekly zones</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Trade diary</h2>
+    <p class="sub" id="diarysub"></p>
+    <div class="card" id="acct">
+      <div class="card-head"><h3>Paper accounts</h3><span class="small" id="acctnote"></span></div>
+      <div class="acct-lab" style="--c:var(--accent)"><i></i>Nasdaq 100</div>
+      <div class="strip" id="acctstrip" style="margin-top:0"></div>
+      <div class="acct-lab" style="--c:var(--wzone)"><i></i>Helsinki</div>
+      <div class="strip" id="acctstrip2" style="margin-top:0"></div>
+      <div id="equity" style="width:100%;height:180px"></div>
+    </div>
+    <div class="diary" id="diary"></div>
+  </section>
+
+  <section>
+    <h2>Seasonal slots</h2>
+    <p class="sub">Stocks inside a walk-forward BUY window (8/10 or better) or starting one within 10 days.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Stock</th><th>Book</th><th>Window</th><th>Wins</th><th>Status</th></tr></thead>
+      <tbody id="slots"></tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>How the setups are picked</h2>
+    <ul class="method" id="method"></ul>
+  </section>
+</div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const money = (v) => Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const signed = (v) => (v >= 0 ? "+" : "") + money(v);
+  const pct = (v) => (v >= 0 ? "+" : "") + v.toFixed(2) + "%";
+  let DATA = null, ALL = [], chart = null, candles = null, lines = [], eqChart = null, BOOK = "all";
+  const bookName = (b) => (DATA.books[b] || {}).name || b;
+  // fundamental tag (Nasdaq only, exp71): score 0-100 band + valuation third; a tag, never a filter
+  const fundPill = (score, band, value, title) => (score === undefined || score === null || score === "") ? "" :
+    `<span class="pill ${band === "top" ? "p-ok" : band === "bottom" ? "p-warn" : "p-mute"}" title="${esc(title)}">fund ${Math.round(+score)}${value ? ` · ${esc(value)}` : ""}</span>`;
+  // stock class tag (exp85c, stock_tags.py): A post-turn / B normal / C high beta; a tag, never a filter
+  const clsPill = (c, why) => !c || c === "nan" ? "" :
+    `<span class="pill ${c === "A" ? "p-ok" : c === "C" ? "p-warn" : "p-mute"}" title="${esc(why)}">${esc(c)} ${c === "A" ? "post-turn" : c === "C" ? "high beta" : "normal"}</span>`;
+  const bookPill = (b) => `<span class="pill ${b === "helsinki" ? "p-dl" : "p-in"}">${esc(bookName(b))}</span>`;
+
+  function fmtDate(s) {
+    const d = new Date(s + "T00:00:00Z");
+    return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  }
+
+  function header(D) {
+    const t = D.setups.filter((s) => !s.skip), near = t.filter((s) => s.dist_atr <= 2);
+    const act = t.filter((s) => s.status === "window active");
+    const day = Object.values(D.newest_bar).sort().pop();
+    const nB = (b) => t.filter((s) => s.book === b).length;
+    $("eyebrow").textContent = `Seasonal S/D · stocks · data to ${fmtDate(day)}`;
+    $("headline").textContent = t.length
+      ? `${t.length} long setup${t.length === 1 ? "" : "s"} in seasonal windows, ${near.length} within 2 ATR`
+      : "No tradable stock setups this week";
+    $("dek").textContent = `The live Seasonal S/D rule on ${D.books.nasdaq.markets} Nasdaq 100 and ${D.books.helsinki.markets} Helsinki stocks, long only: ` +
+      `${nB("nasdaq")} Nasdaq and ${nB("helsinki")} Helsinki setups; ${act.length} sit in a window that is active now, the rest wait for one that starts within ten days. ` +
+      `Paper only, not traded on IB.`;
+    const N = D.books.nasdaq, H = D.books.helsinki;
+    const cells = [[t.length, "tradable"], [near.length, "within 2 ATR"], [D.setups.length - t.length, "skipped"], [D.watch.length, "watch list"],
+      [D.slots.length, "stocks in season"],
+      [(N.stats.open ?? 0) + (H.stats.open ?? 0), "open trades"],
+      [pct(N.account.return_pct), "Nasdaq return"], [pct(H.account.return_pct), "Helsinki return"]];
+    $("strip").innerHTML = cells.map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+  }
+
+  function tabs() {
+    const opts = [["all", "All"], ["nasdaq", "Nasdaq 100"], ["helsinki", "Helsinki"]];
+    $("tabs").innerHTML = opts.map(([k, l]) => `<button type="button" data-b="${k}" aria-pressed="${k === BOOK}">${l}</button>`).join("");
+    $("tabs").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { BOOK = b.dataset.b; render(); }));
+  }
+
+  function hist(s) {
+    const sh = s.season_hist || [], th = s.trade_hist || {};
+    const hits = sh.filter((x) => x.hit).length;
+    const tip = sh.map((x) => `${x.year}: ${x.move >= 0 ? "+" : ""}${x.move.toFixed(1)}%`).join(" · ");
+    const cls = !sh.length ? "p-mute" : hits / sh.length >= 0.75 ? "p-ok" : hits / sh.length <= 0.5 ? "p-warn" : "p-mute";
+    const season = sh.length ? `<span class="pill ${cls}" title="${esc(tip)}">season ${hits}/${sh.length}</span>` : '<span class="small">no record</span>';
+    const tr = th.trades ? `<br><span class="small">trades ${th.wins}/${th.trades} won · ${th.total_R >= 0 ? "+" : ""}${th.total_R.toFixed(1)}R${th.open ? ` · ${th.open} open` : ""}</span>`
+      : `<br><span class="small">no trades${th.open ? ` · ${th.open} open` : ""}</span>`;
+    return season + tr;
+  }
+
+  function setupRows(tb, list, empty) {
+    const vis = list.filter((s) => BOOK === "all" || s.book === BOOK);
+    if (!vis.length) { tb.innerHTML = `<tr><td colspan="8" class="small">${empty}</td></tr>`; return; }
+    tb.innerHTML = vis.map((s) => {
+      const i = ALL.indexOf(s), w = s.window || {};
+      const season = s.status === "window active"
+        ? `${esc(w.label)} <span class="small">day ${w.day}/${w.length} · ${w.wins}/10</span>`
+        : `${esc(w.label)} <span class="small">starts in ${w.starts_in} d · ${w.wins}/10</span>`;
+      const tgt = s.skip ? `<span class="small">${esc(s.why)}</span>` : `${s.target} <span class="small">${s.target_R.toFixed(1)}R</span>`;
+      const wk = s.weekly ? `<br><span class="pill p-mute" title="where the daily zone sits against the weekly demand zones (tag only)">weekly ${esc(s.weekly)}</span>` : "";
+      const f = s.fund, fd = f ? `<br>${fundPill(f.score, f.band, f.value,
+        `Fundamental score ${f.score}/100 (${f.band} band) from the ${f.quarter} quarter (filed ${f.filed}): ` +
+        Object.entries(f.factors || {}).map(([k, v]) => `${k} ${v}`).join(", ") +
+        `. Valuation ${f.value || "n/a"}${f.value_pct !== null ? ` (rank ${Math.round(100 * f.value_pct)}% cheapest)` : ""}` +
+        `${f.growth_pct !== null ? `, revenue ${f.growth_pct >= 0 ? "+" : ""}${f.growth_pct}% y/y` : ""}${f.profitable ? "" : ", loss-making"}. Tag only.`)}` : "";
+      const cl = s.cls ? `<br>${clsPill(s.cls.cls, s.cls.why)}` : "";
+      const inTrade = (s.open_trades || []).map((o) => `<br><span class="pill p-in" title="open trade, entry ${esc(o.entry)}">in trade ▲ ${o.R >= 0 ? "+" : ""}${o.R.toFixed(2)}R</span><br><span class="small">since ${esc(o.fill_date)}</span>`).join("");
+      return `<tr class="pick${s.skip ? " skip" : ""}" tabindex="0" data-i="${i}">
+        <td class="mk">${esc(s.market)}${s.more_zones ? `<br><span class="small">+${s.more_zones} further</span>` : ""}${cl}${wk}${fd}${inTrade}</td><td>${bookPill(s.book)}</td><td>${season}</td>
+        <td class="num">${s.entry}</td><td class="num">${s.stop}</td><td class="num">${tgt}</td>
+        <td class="num">${s.dist_atr.toFixed(1)} ATR</td><td>${hist(s)}</td></tr>`;
+    }).join("");
+    tb.querySelectorAll("tr.pick").forEach((tr) => {
+      const go = () => select(+tr.dataset.i);
+      tr.addEventListener("click", go);
+      tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+    });
+  }
+
+  function ensureChart() {
+    if (chart) return;
+    const el = $("chart");
+    chart = LightweightCharts.createChart(el, {
+      width: el.clientWidth, height: el.clientHeight,
+      layout: { background: { type: "solid", color: css("--surface") }, textColor: css("--ink-2"), fontFamily: "IBM Plex Mono, monospace", fontSize: 11 },
+      grid: { vertLines: { color: css("--hairline") }, horzLines: { color: css("--hairline") } },
+      rightPriceScale: { borderColor: css("--hairline") }, timeScale: { borderColor: css("--hairline"), rightOffset: 4 },
+      localization: { locale: "en-US" },
+      handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+      handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: { time: true, price: true } },
+    });
+    candles = chart.addCandlestickSeries({ upColor: css("--candle-up"), downColor: css("--candle-down"), borderVisible: false,
+      wickUpColor: css("--candle-up"), wickDownColor: css("--candle-down"), priceLineVisible: false });
+    new ResizeObserver(() => chart.applyOptions({ width: el.clientWidth })).observe(el);
+  }
+
+  function select(i) {
+    const s = ALL[i];
+    if (!s) return;
+    document.querySelectorAll("#setups tr, #watch tr").forEach((tr) => tr.classList.toggle("sel", +tr.dataset.i === i));
+    const ch = DATA.charts[s.market];
+    $("ctitle").textContent = `${s.market} BUY at ${s.entry}`;
+    $("cdate").textContent = `${bookName(s.book)} · zone formed ${fmtDate(s.zone_formed)} · last close ${ch ? ch.candles[ch.candles.length - 1][4] : ""}`;
+    $("cplan").innerHTML = s.skip
+      ? (s.early
+        ? `Skip: ${esc(s.why)}. The daily zone sits outside any weekly demand in front of one; in the backtest such entries were the weak spot - price tends to run through into the weekly zone.`
+        : /cap/.test(s.why)
+        ? `Skip: ${esc(s.why)}. The book holds at most ${DATA.rules.max_open} open trades; the setup becomes tradable when one closes. The cap cut the backtest drawdown from -26% to -16% (exp65).`
+        : `Skip: ${esc(s.why)}. It becomes tradable only with at least 1.5R of room.`)
+      : `Limit ${s.entry}, stop ${s.stop} (${s.risk_pct.toFixed(2)}% of price), target ${s.target} = ${s.target_R.toFixed(1)}R (${esc(s.why)}). ` +
+        `Season ${esc(s.window.label)}, ${s.window.wins}/10 walk-forward.` +
+        (s.cls ? ` Class ${esc(s.cls.why)}` : "") +
+        (s.open_trades || []).map((o) => ` Already in trade since ${esc(o.fill_date)} at ${esc(o.entry)}, ${o.R >= 0 ? "+" : ""}${o.R.toFixed(2)}R at the last close.`).join("");
+    ensureChart();
+    lines.forEach((l) => candles.removePriceLine(l)); lines = [];
+    if (!ch) return;
+    candles.priceScale().applyOptions({ autoScale: true });
+    const lv = [s.entry, s.stop, s.target, s.zone_low, s.zone_high].filter((v) => v != null);
+    const lvLo = Math.min(...lv), lvHi = Math.max(...lv);
+    candles.applyOptions({
+      priceFormat: { type: "price", precision: 2, minMove: 0.01 },
+      autoscaleInfoProvider: (orig) => {
+        const r = orig();
+        if (!r || !r.priceRange) return r;
+        return { ...r, priceRange: { minValue: Math.min(r.priceRange.minValue, lvLo), maxValue: Math.max(r.priceRange.maxValue, lvHi) } };
+      },
+    });
+    candles.setData(ch.candles.map(([t, o, h, l, c]) => ({ time: t, open: o, high: h, low: l, close: c })));
+    const LS = LightweightCharts.LineStyle;
+    const add = (price, color, style, width = 1) => { if (price != null) lines.push(candles.createPriceLine({ price, color, lineStyle: style, lineWidth: width, axisLabelVisible: true })); };
+    (ch.weekly || []).forEach((w) => { add(w.low, css("--wzone"), LS.Dotted); add(w.high, css("--wzone"), LS.Dotted); });
+    add(s.zone_low, css("--muted"), LS.Dotted); add(s.zone_high, css("--muted"), LS.Dotted);
+    add(s.stop, css("--short"), LS.Dashed, 2);
+    if (!s.skip) add(s.target, css("--ok"), LS.Dashed, 2);
+    add(s.entry, css("--accent"), LS.Solid, 2);
+    chart.timeScale().fitContent();
+  }
+
+  function slots(D) {
+    const rows = [];
+    D.slots.filter((m) => BOOK === "all" || m.book === BOOK).forEach((m) => {
+      m.active.forEach((w) => rows.push({ m, w, k: 0, txt: `in window · day ${w.day}/${w.length} · ends in ${w.ends_in} d` }));
+      m.next.forEach((w) => rows.push({ m, w, k: 1, txt: `starts in ${w.starts_in} d` }));
+    });
+    rows.sort((a, b) => a.k - b.k || (a.k ? a.w.starts_in - b.w.starts_in : a.w.day - b.w.day));
+    $("slots").innerHTML = rows.map(({ m, w, txt }) =>
+      `<tr><td class="mk">${esc(m.market)}</td><td>${bookPill(m.book)}</td><td>${esc(w.label.slice(w.label.indexOf(" ") + 1))}</td>
+        <td class="num">${w.wins}/10</td><td>${esc(txt)}</td></tr>`).join("")
+      || '<tr><td colspan="5" class="small">No stock is in a seasonal window.</td></tr>';
+  }
+
+  function diary(D) {
+    const tr = (D.diary.trades || []).filter((t) => BOOK === "all" || t.book === BOOK);
+    const line = (b) => { const x = D.books[b].stats;
+      return `${D.books[b].name}: ${x.trades} trades, ${x.open} open, ${x.closed} closed` +
+        (x.closed ? ` (${x.wins} won, ${x.total_R >= 0 ? "+" : ""}${x.total_R}R)` : ""); };
+    $("diarysub").textContent = `Paper log since ${fmtDate(D.diary_start)}. ${line("nasdaq")}. ${line("helsinki")}. ` +
+      "Every fill of the rule is logged; the entry reason is written when the trade fills and never rewritten.";
+    $("diary").innerHTML = tr.map((t) => {
+      const i = D.diary.trades.indexOf(t), R = parseFloat(t.R);
+      const pnl = t.pnl_money === "" ? "" : ` · ${signed(parseFloat(t.pnl_money))}`;
+      const res = t.status === "open" ? `<span class="pill p-mute">open ${R >= 0 ? "+" : ""}${R.toFixed(2)}R${pnl}</span>`
+        : `<span class="pill ${R > 0 ? "p-ok" : "p-warn"}">${esc(t.status)} ${R >= 0 ? "+" : ""}${R.toFixed(2)}R${pnl}</span>`;
+      return `<details><summary><span class="num small">${esc(t.fill_date)}</span><span class="mk">${esc(t.market)}</span>
+        ${bookPill(t.book)} ${clsPill(t.s_class, t.s_why)}${t.weekly ? ` <span class="pill p-mute" title="daily zone vs the weekly demand zones on the fill day (tag only)">weekly ${esc(t.weekly)}</span>` : ""} ${fundPill(t.f_score, t.f_band, t.f_value, "Fundamental score at the fill (exp71, tag only)")} ${res} <span class="small">entry ${esc(t.entry)} · stop ${esc(t.stop)} · target ${esc(t.target)} (${parseFloat(t.target_R).toFixed(1)}R) · risk ${esc(t.risk_acct_pct)}% = ${money(t.risk_money)}</span></summary>
+        <p>${esc(t.reason)}${t.s_class && t.s_class !== "nan" ? ` <b>Class ${esc(t.s_why)}</b>` : ""}${t.exit_date ? ` Exit ${esc(t.exit_date)} at ${esc(t.exit_price)}; balance after ${money(t.balance_after)}.` : ""}</p>
+        <div class="tchart" data-i="${i}"></div><p class="tlegend">Daily candles · ▲ fill · ● exit · ■ zone formed · lines: entry, stop (red), target (green), zone edges (dotted)</p></details>`;
+    }).join("") || '<p class="small">No trade yet.</p>';
+    $("diary").querySelectorAll("details").forEach((d) => d.addEventListener("toggle", () => {
+      const el = d.querySelector(".tchart");
+      if (d.open && el && !el.dataset.done) { el.dataset.done = "1"; tradeChart(el, D, D.diary.trades[+el.dataset.i]); }
+    }));
+  }
+
+  // a diary trade's own chart: daily candles around it, its levels, fill / exit markers (data: trade_charts in stocks.json)
+  function tradeChart(el, D, t) {
+    const ch = (D.trade_charts || {})[t.id];
+    if (!ch || !ch.bars.length) { el.outerHTML = '<p class="small">No chart for this trade in this run.</p>'; return; }
+    const p = 2;
+    const c = LightweightCharts.createChart(el, { width: el.clientWidth, height: el.clientHeight,
+      layout: { background: { type: "solid", color: css("--surface") }, textColor: css("--ink-2"), fontFamily: "IBM Plex Mono, monospace", fontSize: 11 },
+      grid: { vertLines: { color: css("--hairline") }, horzLines: { color: css("--hairline") } },
+      rightPriceScale: { borderColor: css("--hairline") }, timeScale: { borderColor: css("--hairline"), rightOffset: 4 },
+      localization: { locale: "en-US" },
+      handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+      handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: { time: true, price: true } } });
+    new ResizeObserver(() => c.applyOptions({ width: el.clientWidth })).observe(el);
+    const s = c.addCandlestickSeries({ upColor: css("--candle-up"), downColor: css("--candle-down"), borderVisible: false,
+      wickUpColor: css("--candle-up"), wickDownColor: css("--candle-down"), priceLineVisible: false, lastValueVisible: false,
+      priceFormat: { type: "price", precision: p, minMove: Math.pow(10, -p) } });
+    const num = (v) => (v === "" || v == null ? null : parseFloat(v));
+    const lv = [t.entry, t.stop, t.target, t.zone_low, t.zone_high].map(num).filter((v) => v != null);
+    const lo = Math.min(...lv), hi = Math.max(...lv);
+    s.applyOptions({ autoscaleInfoProvider: (orig) => { const r = orig(); if (!r || !r.priceRange) return r;
+      return { ...r, priceRange: { minValue: Math.min(r.priceRange.minValue, lo), maxValue: Math.max(r.priceRange.maxValue, hi) } }; } });
+    s.setData(ch.bars.map(([tm, o, h, l, cl]) => ({ time: tm, open: o, high: h, low: l, close: cl })));
+    const LS = LightweightCharts.LineStyle;
+    const add = (price, color, style, width = 1) => { if (price != null) s.createPriceLine({ price, color, lineStyle: style, lineWidth: width, axisLabelVisible: true }); };
+    add(num(t.zone_low), css("--muted"), LS.Dotted); add(num(t.zone_high), css("--muted"), LS.Dotted);
+    add(num(t.stop), css("--short"), LS.Dashed, 2); add(num(t.target), css("--ok"), LS.Dashed, 2); add(num(t.entry), css("--accent"), LS.Solid, 2);
+    const buy = t.dir === "BUY", have = new Set(ch.bars.map((b) => b[0])), mk = [];
+    if (have.has(ch.zone)) mk.push({ time: ch.zone, position: buy ? "belowBar" : "aboveBar", color: css("--muted"), shape: "square", text: "zone" });
+    if (have.has(ch.fill)) mk.push({ time: ch.fill, position: buy ? "belowBar" : "aboveBar", color: css("--accent"), shape: buy ? "arrowUp" : "arrowDown", text: "fill " + t.entry });
+    if (ch.exit && have.has(ch.exit)) mk.push({ time: ch.exit, position: "aboveBar", color: t.status === "target" ? css("--ok") : css("--short"), shape: "circle", text: t.status });
+    s.setMarkers(mk.sort((a, b) => (a.time < b.time ? -1 : 1)));
+    // open on the trade (about 50 bars before the fill); drag left for the zone and the run-up
+    const iF = ch.bars.findIndex((b) => b[0] >= ch.fill);
+    c.timeScale().setVisibleLogicalRange({ from: Math.max(0, iF - 50), to: ch.bars.length - 1 + 4 });
+  }
+
+  function account(D) {
+    const a = D.books.nasdaq.account, h = D.books.helsinki.account;
+    $("acctnote").textContent = `each starts at ${money(a.start)} · ${a.risk_pct}% of the balance per trade, no correlation sizing (as in the backtest) · costs ${D.books.nasdaq.cost_pct.toFixed(2)}% / ${D.books.helsinki.cost_pct.toFixed(2)}%`;
+    const strip = (x) => [[money(x.balance), "balance (closed)"], [pct(x.return_pct), "return"],
+      [x.max_dd_pct.toFixed(2) + "%", "max drawdown"], [`${x.wins}/${x.closed}`, "winners"], [x.open_trades, "open trades"],
+      [money(x.open_risk), "open risk"], [signed(x.unrealised), "open P/L"], [money(x.equity), "equity"]]
+      .map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+    $("acctstrip").innerHTML = strip(a);
+    $("acctstrip2").innerHTML = strip(h);
+    const el = $("equity");
+    eqChart = LightweightCharts.createChart(el, { width: el.clientWidth, height: el.clientHeight,
+      layout: { background: { type: "solid", color: css("--surface") }, textColor: css("--ink-2"), fontFamily: "IBM Plex Mono, monospace", fontSize: 11 },
+      grid: { vertLines: { color: css("--hairline") }, horzLines: { color: css("--hairline") } },
+      rightPriceScale: { borderColor: css("--hairline") }, timeScale: { borderColor: css("--hairline") }, localization: { locale: "en-US" },
+      handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+      handleScale: { mouseWheel: false, pinch: true, axisPressedMouseMove: { time: true, price: true } } });
+    new ResizeObserver(() => eqChart.applyOptions({ width: el.clientWidth })).observe(el);
+    const curve = (x) => {
+      const pts = [{ time: D.diary_start, value: x.start }];
+      x.curve.forEach((c) => { if (c.date > pts[pts.length - 1].time) pts.push({ time: c.date, value: c.balance }); else pts[pts.length - 1].value = c.balance; });
+      return pts;
+    };
+    const fmt0 = { type: "price", precision: 0, minMove: 1 };
+    const l1 = eqChart.addLineSeries({ color: css("--accent"), lineWidth: 2, priceLineVisible: false, priceFormat: fmt0 });
+    l1.setData(curve(a));
+    eqChart.addLineSeries({ color: css("--wzone"), lineWidth: 2, priceLineVisible: false, priceFormat: fmt0 }).setData(curve(h));
+    l1.createPriceLine({ price: a.start, color: css("--muted"), lineStyle: LightweightCharts.LineStyle.Dotted, lineWidth: 1, axisLabelVisible: false });
+    eqChart.timeScale().fitContent();
+  }
+
+  function method(D) {
+    const r = D.rules;
+    $("method").innerHTML = [
+      `Same rule as the FX / commodity Seasonal S/D page, long only. Zones: daily demand with a base of at least ${r.base_min} small candles and a departure of 0.75 ATR within two bars. Entry at the base's body edge; stop at the wick low moved down ${Math.round(r.ext * 3)}/3 of the zone height. Only the first touch is traded.`,
+      `Season: each stock's own windows, re-picked each year from the ten years before it (walk-forward); a zone trades only inside a BUY window with at least ${r.min_wins}/10 winning years, active on the fill day. Stocks with under ten years of prices get no windows.`,
+      `Target: the edge of the nearest weekly supply zone, capped at ${r.cap_R}R; under ${r.min_room_R}R of room the setup is skipped. Early entry: a daily zone that touches no weekly demand while one waits within ${r.early_atr} ATR below its stop is skipped.`,
+      `Backtest 2016-20 / 2021-26 (exp62, average R per trade vs random long entries in the same stock and year with the same stop and target): Nasdaq 100 +0.45 / +0.42R (random +0.31 / +0.00), Helsinki +0.59 / +0.34R (random +0.10 / -0.04). The window alone has no edge - random entries do as well inside it as outside; the zone entry inside it is what beats random. Portfolio at 0.25% risk: Nasdaq PF 1.56, Sharpe 1.27 / 1.40, max drawdown -16.6%; Helsinki PF 1.56, Sharpe 0.76 / 0.95, max drawdown -13.1%.`,
+      `Caveats: today's index members only (stocks that left are missing), every position is a correlated long (no exposure limit tested), Helsinki mid caps trade thinly. The "zone at a rising 200-day MA" result on Nasdaq did not repeat in Helsinki, so it is not used.`,
+      `Open-trade cap (from 3 Nov 2026): a book holds at most ${r.max_open ?? 10} open trades; a fill while it is full is skipped (same-day fills in alphabetical order, as tested). Backtest 2016-26, both books in one account (exp65): drawdown -26.1% to -15.9%, Sharpe 1.44 to 1.59 (higher in both halves), net +284% to +254%; at 5 the cap cuts too many good trades, 8-10 is a broad optimum. A VIX filter was tested too (exp64): the trades it skips are winners on average, and its drawdown saving is mostly the 2020 crash, so it is not used.`,
+      `Fundamental tag (Nasdaq only, from 8 Nov 2026; a tag, not a filter): a 0-100 score from the company's SEC filings as known before the fill - revenue growth, operating-margin change, cash, dilution and valuation (operating profit / market cap ranked among the Nasdaq 100, loss-makers last), with the weights of Sakke's small-cap analyst. Bands: top ${r.fund_top ?? 72}+ (green), bottom under ${r.fund_bottom ?? 64} (red); valuation cheap / middle / expensive = thirds of the ranking. Backtest (exp71, Nasdaq season trades 2016-20 / 2021-26): top band +0.49 / +0.67R, bottom band +0.72 / +0.08R - a recent effect; the expensive third was the weakest in both halves (+0.38 / +0.37R vs cheap +0.60 / +0.41R). Helsinki has no free filing history, so no score there.`,
+      `Stock class (from 19 Nov 2026; a tag, not a filter - every setup is still taken): <b>A post-turn</b> (green, Nasdaq only) = the fill falls in the 61 sessions from a QQQ correction turn - QQQ closed at least 10% below its high, then back above its 50-day average; <b>C high beta</b> (amber) = the stock's 1-year beta to its index (QQQ / OMX Helsinki GI) is in the top third of its book that day; <b>B normal</b> = everything else. A beats beta. Backtest (exp85c, season-book trades 2016-20 / 2021-26): Nasdaq A +0.91 / +0.82R, B +0.41 / +0.38R, C +0.11 / +0.08R; Helsinki B +0.69 / +0.38R, C -0.13 / +0.19R. High-beta stocks tend to run through demand zones; after a turn the market lifts every zone, high beta included (+1.00R). Caveats: the classes were settled on the same trades, and A rests on 8 turns (2020 and 2021 carry much of it). RS leadership and revenue growth were tested too (exp85) and add nothing to zone entries. Hover a class tag for its reason.`,
+      `Paper accounts: each book starts at 10,000; every trade risks ${r.risk_pct}% of the balance at its fill; P/L = R result x the amount risked, compounding. Trades before the first live run (3 Nov 2026) were added in a backfill. Diary files: live_stocks/diary.csv / .md / .xlsx.`,
+    ].map((x) => `<li>${x}</li>`).join("");
+  }
+
+  function render() {
+    tabs();
+    setupRows($("setups"), DATA.setups, "No fresh demand zone within 5 ATR sits in a BUY season.");
+    setupRows($("watch"), DATA.watch, "Nothing on the watch list.");
+    slots(DATA); diary(DATA);
+  }
+
+  fetch("stocks.json", { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error("stocks.json " + r.status); return r.json(); }).then((D) => {
+    DATA = D; D.watch = D.watch || []; D.stale = D.stale || []; ALL = D.setups.concat(D.watch);
+    header(D); render(); account(D); method(D);
+    $("stale").textContent = D.stale.length ? `Not listed, data not current (last bar more than 3 days behind): ${D.stale.join(", ")}.` : "";
+    const sk = D.skipped || [];
+    $("earlyskip").textContent = sk.length ? `Fills skipped by the rules (early entry, open-trade cap) since ${fmtDate(D.diary_start)} (not in the diary): ` +
+      sk.map((x) => `${x.market} ${x.fill_date} ${/cap/.test(x.skip_why) ? "(cap)" : "(early)"} ${x.status} ${(+x.R) >= 0 ? "+" : ""}${(+x.R).toFixed(2)}R`).join(" · ") : "";
+    const first = ALL.findIndex((s) => !s.skip);
+    if (ALL.length) select(first >= 0 ? first : 0); else $("chartcard").hidden = true;
+  }).catch((e) => { $("headline").textContent = "Data could not be loaded"; $("dek").innerHTML = `<span class="err">${esc(e.message)}</span>`; });
+})();
+</script>

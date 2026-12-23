@@ -1,0 +1,12 @@
+[Unit]
+Description=IB Gateway watchdog: restart a paper gateway that has been cut off from IBKR for 10 min (scheduled/ib_watchdog.py)
+After=network-online.target docker.service
+
+[Service]
+WorkingDirectory=%h/trading/scheduled
+ExecStart=%h/trading/.venv/bin/python -u ib_watchdog.py
+Restart=always
+RestartSec=60
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,426 @@
+<meta charset="utf-8">
+<title>V-Turn Tracker</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one column - headline + alert strip, stage chips, setup table with a chart beside it (stacks on phones),
+   open trades / paper account, then every market as a compact grid. */
+:root {
+  --bg: #f3f5f4; --panel: #ffffff; --ink: #18211e; --muted: #5f6d68; --line: #d9e0dd;
+  --accent: #0f6d5c;           /* the V: teal green */
+  --enter: #0f6d5c; --vlow: #2a62c9; --brew: #b7791f; --quiet: #9aa7a2; --bad: #b3372d;
+  --f-display: "Archivo", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1513; --panel: #161e1b; --ink: #e3ebe7; --muted: #93a39d; --line: #26322e;
+  --accent: #3fc4a6; --enter: #3fc4a6; --vlow: #7aa7ff; --brew: #e0a84a; --quiet: #5d6c66; --bad: #ef7b70;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f1513; --panel: #161e1b; --ink: #e3ebe7; --muted: #93a39d; --line: #26322e;
+  --accent: #3fc4a6; --enter: #3fc4a6; --vlow: #7aa7ff; --brew: #e0a84a; --quiet: #5d6c66; --bad: #ef7b70;
+  color-scheme: dark }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 28px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 22px; }
+h1 { font-family: var(--f-display); font-weight: 800; font-size: clamp(28px, 4.4vw, 42px); line-height: 1.05;
+  letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--f-display); font-weight: 700; font-size: 19px; margin: 0; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.lede { color: var(--muted); max-width: 70ch; margin: 6px 0 0; }
+.num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.alerts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.alert { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+.chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.chip { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; display: flex;
+  flex-direction: column; gap: 2px; border-top: 3px solid var(--c, var(--quiet)); }
+.chip b { font-family: var(--f-display); font-size: 28px; line-height: 1; }
+.chip span { font-size: 13px; color: var(--muted); }
+.pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 99px; white-space: nowrap;
+  color: var(--c); border: 1px solid var(--c); }
+.s4 { --c: var(--enter); } .s3 { --c: var(--vlow); } .s2 { --c: var(--brew); } .s1 { --c: var(--quiet); }
+.main { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0;
+  display: flex; flex-direction: column; gap: 12px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td.r, th.r { text-align: right; }
+tbody tr.pick { cursor: pointer; }
+tbody tr.pick:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+tbody tr.sel { background: color-mix(in srgb, var(--accent) 13%, transparent); }
+tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.bar { width: 90px; height: 7px; border-radius: 4px; background: var(--line); position: relative; display: inline-block; vertical-align: middle; }
+.bar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: var(--c, var(--vlow)); }
+#chart { height: 340px; width: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--muted); }
+.legend em { font-style: normal; display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--c); vertical-align: middle; margin-right: 5px; }
+.note { font-size: 13.5px; color: var(--muted); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.mk { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: 6px; padding: 7px 10px;
+  cursor: pointer; display: flex; flex-direction: column; gap: 1px; font-size: 12.5px; }
+.mk b { font-family: var(--f-mono); font-weight: 500; font-size: 13px; }
+.mk span { color: var(--muted); }
+.mk:focus-visible { outline: 2px solid var(--accent); }
+.acct { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+.acct div { display: flex; flex-direction: column; } .acct span { font-size: 12px; color: var(--muted); }
+.acct b { font-family: var(--f-mono); font-weight: 500; font-size: 18px; }
+.pos { color: var(--enter); } .neg { color: var(--bad); }
+footer { font-size: 12.5px; color: var(--muted); max-width: 90ch; }
+@media (max-width: 860px) { .main { grid-template-columns: minmax(0, 1fr); } .chips { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <a href="../" style="display:inline-block;margin:0 0 12px;font-size:13.5px;color:inherit;opacity:.7;text-decoration:none">&larr; Strategy pages</a>
+  <header>
+    <div class="eyebrow" id="dataline">V-turn longs · loading data</div>
+    <h1 id="headline">V-Turn Tracker</h1>
+    <p class="lede" id="runnote">RUN_NOTE</p>
+  </header>
+
+  <div class="alerts" id="alerts"></div>
+
+  <div class="chips" id="chips"></div>
+
+  <div class="main">
+    <section class="card">
+      <h2>Setups</h2>
+      <div class="note">Stages in order: brewing (fell 3+ ATR into the 40-day low, price near it) → V low in (a new
+        40-day low after a 4+ ATR fall; it needs a close 2 ATR above the low within 5 days) → enter at the next open.
+        Click a row for its chart.</div>
+      <div class="scroll"><table id="setups"><thead><tr>
+        <th>Market</th><th>Stage</th><th class="r">Low</th><th class="r">Fall</th><th>Bounce to 2 ATR</th>
+        <th class="r">Close needed</th><th>By</th></tr></thead><tbody></tbody></table></div>
+      <div class="note" id="noset" hidden>No market is brewing, at a V low or confirmed today.</div>
+    </section>
+    <section class="card">
+      <h2 id="ctitle">Chart</h2>
+      <div id="chart"></div>
+      <div class="legend" id="clegend"></div>
+      <div class="note" id="cnote"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Paper diary</h2>
+    <div class="note">Click a trade to see it on the chart above: where it was entered and where it closed.</div>
+    <div class="acct" id="acct"></div>
+    <div class="scroll"><table id="diary"><thead><tr>
+      <th>Market</th><th>Entry day</th><th class="r">Entry</th><th class="r">Stop</th><th class="r">Target</th>
+      <th class="r">Size</th><th>Status</th><th>Exit day</th><th class="r">R</th><th class="r">P/L</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="card" id="pbsec" hidden>
+    <div class="eyebrow" id="pbline">Base pullback · crosses longs</div>
+    <h2 id="pbhead">Base pullback</h2>
+    <div class="note">A daily base at the lows breaks out; for 10 days a limit buy waits at the 1h EMA20 while
+      EMA20 &gt; EMA50 &gt; EMA100. A 1h close back below the base top cancels it. Stop under the base top, target 2R.
+      The limit moves every hour, so the level below is the one at the last data bar. Click a row for its 1h chart.</div>
+    <div class="alerts" id="pbalerts"></div>
+    <div class="main">
+      <div class="scroll"><table id="pbsetups"><thead><tr>
+        <th>Market</th><th>Stage</th><th class="r">Base top</th><th class="r">Stop</th><th class="r">Limit now</th>
+        <th class="r">Away</th><th>By</th></tr></thead><tbody></tbody></table>
+        <div class="note" id="pbnoset" hidden>No base armed and no pullback limit live.</div></div>
+      <div>
+        <div class="eyebrow" id="pbctitle">1h chart</div>
+        <div id="pbchart" style="height:300px;width:100%"></div>
+        <div class="legend" id="pblegend"></div>
+        <div class="note" id="pbcnote"></div>
+      </div>
+    </div>
+    <div class="acct" id="pbacct"></div>
+    <div class="scroll"><table id="pbdiary"><thead><tr>
+      <th>Market</th><th>Entry (FX time)</th><th class="r">Entry</th><th class="r">Stop</th><th class="r">Target</th>
+      <th class="r">Size</th><th>Status</th><th>Exit</th><th class="r">R</th><th class="r">P/L</th></tr></thead><tbody></tbody></table></div>
+    <div class="note" id="pbfoot"></div>
+  </section>
+
+  <section class="card">
+    <h2>All markets</h2>
+    <div class="note">Distance of the close above its 40-day low, and the fall into that low (ATR20 units). Click a market for its chart.</div>
+    <div class="grid" id="grid"></div>
+  </section>
+
+  <footer id="foot">Paper log of fixed rules, not real money and not advice.</footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+(function () {
+  const $ = (s) => document.querySelector(s);
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const fmt = (x) => (x === null || x === undefined || x === '' || Number.isNaN(x)) ? '–' :
+    (Math.abs(x) >= 1000 ? x.toLocaleString('en-US', { maximumFractionDigits: 1 }) :
+     Math.abs(x) >= 20 ? x.toFixed(2) : x.toFixed(Math.abs(x) >= 2 ? 3 : 5));
+  const el = (tag, attrs, ...kids) => { const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) { if (k === 'class') e.className = v; else if (k === 'style') e.style.cssText = v; else e.setAttribute(k, v); }
+    for (const k of kids) e.append(k instanceof Node ? k : document.createTextNode(k ?? ''));
+    return e; };
+  let D = null, chart = null, series = null, lines = [], current = null, curTrade = null;
+
+  function initChart() {
+    if (!window.LightweightCharts) return;
+    chart = LightweightCharts.createChart($('#chart'), {
+      autoSize: true, localization: { locale: 'en-US' }, handleScale: { mouseWheel: false },
+      layout: { background: { color: 'transparent' }, textColor: css('--muted'), fontFamily: css('--f-mono') },
+      grid: { vertLines: { color: css('--line') }, horzLines: { color: css('--line') } },
+      rightPriceScale: { borderColor: css('--line'), scaleMargins: { top: 0.08, bottom: 0.08 } },
+      timeScale: { borderColor: css('--line'), rightOffset: 6 } });   // free space right of the last candle
+    series = chart.addCandlestickSeries({ upColor: css('--enter'), downColor: css('--bad'), wickUpColor: css('--enter'),
+      wickDownColor: css('--bad'), borderVisible: false });
+  }
+  function recolor() {
+    if (!chart) return;
+    chart.applyOptions({ layout: { textColor: css('--muted') }, grid: { vertLines: { color: css('--line') }, horzLines: { color: css('--line') } } });
+    series.applyOptions({ upColor: css('--enter'), downColor: css('--bad'), wickUpColor: css('--enter'), wickDownColor: css('--bad') });
+    if (current) show(current, curTrade);
+  }
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', recolor);
+  new MutationObserver(recolor).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  function show(mk, trade) {
+    current = mk;
+    const tc = trade && (D.trade_charts || {})[trade.market + ' ' + trade.entry_day];
+    curTrade = tc ? trade : null;
+    const r = D.tracker.find((x) => x.market === mk);
+    document.querySelectorAll('#setups tr.pick, #diary tr.pick').forEach((t) => t.classList.toggle('sel',
+      tc ? t.dataset.k === trade.market + ' ' + trade.entry_day : t.dataset.m === mk && !t.dataset.k));
+    $('#ctitle').textContent = mk + ' · daily' + (tc ? ' · diary trade ' + trade.entry_day : '');
+    const leg = $('#clegend'); leg.replaceChildren();
+    if (!chart) { $('#cnote').textContent = 'The chart library did not load.'; return; }
+    const bars = ((tc ? tc.bars : D.charts[mk]) || []).map((b) => ({ time: b[0], open: b[1], high: b[2], low: b[3], close: b[4] }));
+    series.setData(bars);
+    series.setMarkers([]);
+    lines.forEach((l) => series.removePriceLine(l)); lines = [];
+    const add = (price, colorVar, label, dashed) => { if (price === undefined || price === null) return;
+      lines.push(series.createPriceLine({ price, color: css(colorVar), lineWidth: 2, lineStyle: dashed ? 2 : 0, axisLabelVisible: true }));
+      leg.append(el('span', { style: '--c:' + css(colorVar) }, el('em', {}), label + ' ' + fmt(price))); };
+    if (tc) {                                          // the diary trade where it was taken: levels, entry / exit markers
+      add(trade.low, '--muted', 'V low', true); add(trade.entry, '--accent', 'entry', false);
+      add(trade.stop, '--bad', 'stop', false); add(trade.target, '--enter', 'target', true);
+      const mks = [{ time: tc.low, position: 'belowBar', color: css('--muted'), shape: 'square', text: 'V low' },
+        { time: tc.fill, position: 'belowBar', color: css('--accent'), shape: 'arrowUp', text: 'entry ' + fmt(trade.entry) }];
+      if (tc.exit) mks.push({ time: tc.exit, position: 'aboveBar', color: css(trade.R >= 0 ? '--enter' : '--bad'), shape: 'circle', text: trade.status });
+      const have = new Set(bars.map((b) => b.time));
+      series.setMarkers(mks.filter((m) => have.has(m.time)).sort((a, b) => (a.time < b.time ? -1 : 1)));
+      $('#cnote').textContent = 'Diary trade: V low ' + trade.v_low_day + ' (fall ' + trade.fall_atr + ' ATR), entry ' + trade.entry_day +
+        ' at the open ' + fmt(trade.entry) + (trade.status === 'open' ? ', still open, ' : ', exit ' + trade.exit_day + ' (' + trade.status + '), ') +
+        (trade.R >= 0 ? '+' : '') + trade.R.toFixed(2) + 'R. Click a setup or market to go back to the live chart.';
+      chart.timeScale().fitContent();
+      return;
+    }
+    if (r) {
+      add(r.low, '--muted', r.stage >= 3 ? 'V low' : '40-day low', true);
+      if (r.stage >= 3) add(r.stop, '--bad', 'stop', false);
+      if (r.stage === 3) add(r.close_needed, '--vlow', 'close needed', true);
+      if (r.open_trade) { add(r.open_trade.entry, '--accent', 'entry', false); add(r.open_trade.stop, '--bad', 'trade stop', false);
+        add(r.open_trade.target, '--enter', 'target', true); }
+      $('#cnote').textContent = (r.note || (r.stage_name === 'quiet' ? 'Quiet: no V-turn sequence running.' : '')) +
+        (r.open_trade ? '  Open trade since ' + r.open_trade.entry_day + ', ' + (r.open_trade.R >= 0 ? '+' : '') + r.open_trade.R.toFixed(2) + 'R at the last close.' : '');
+    }
+    // the last ~3 months fill the width (wider candles); scroll left for the older bars
+    chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, bars.length - 66), to: bars.length - 1 + 6 });
+  }
+
+  function render() {
+    const ends = Object.values(D.data_end).sort();
+    $('#dataline').textContent = 'V-turn longs · data to ' + ends[ends.length - 1] + ' · built ' + D.generated;
+    const t = D.tracker, by = (s) => t.filter((x) => x.stage === s);
+    const nOpen = D.diary.filter((x) => x.status === 'open').length;
+    const enter = by(4), vlow = by(3), brew = by(2);
+    $('#headline').textContent = enter.length ? enter.length + (enter.length > 1 ? ' V-turns' : ' V-turn') + ' to enter at the next open' :
+      vlow.length ? vlow.length + ' market' + (vlow.length > 1 ? 's' : '') + ' at a V low, waiting for the bounce' :
+      brew.length ? brew.length + ' market' + (brew.length > 1 ? 's' : '') + ' brewing' : 'No V-turn setup running';
+    if ($('#runnote').textContent.trim() === 'RUN_NOTE') $('#runnote').textContent =
+      'Buy a sharp V bottom: a strong fall into a 40-day low, then a fast 2 ATR bounce. Stop under the low, target 2R.';
+    const chips = $('#chips'); chips.replaceChildren();
+    [[enter.length, 'enter next open', 's4'], [vlow.length, 'V low in', 's3'], [brew.length, 'brewing', 's2'], [nOpen, 'open trades', 's1']]
+      .forEach(([n, lab, c]) => chips.append(el('div', { class: 'chip ' + c }, el('b', { class: 'num' }, String(n)), el('span', {}, lab))));
+    const al = $('#alerts'); al.replaceChildren();
+    if (D.alerts.length) { al.append(el('span', { class: 'eyebrow' }, 'New since the last run'));
+      D.alerts.forEach((a) => al.append(el('span', { class: 'alert' }, el('span', { class: 'pill s' + a.stage }, a.stage_name), ' ', a.market))); }
+    const tb = $('#setups tbody'); tb.replaceChildren();
+    const live = t.filter((x) => x.stage >= 2);
+    $('#noset').hidden = live.length > 0;
+    live.forEach((r) => {
+      const prog = Math.max(0, Math.min(1, (r.bounce_atr || 0) / 2));
+      const tr = el('tr', { class: 'pick', tabindex: '0', 'data-m': r.market },
+        el('td', {}, el('b', { class: 'num' }, r.market)),
+        el('td', {}, el('span', { class: 'pill s' + r.stage }, r.stage_name)),
+        el('td', { class: 'r num' }, fmt(r.low)),
+        el('td', { class: 'r num' }, (r.fall_atr ?? '–') + ' ATR'),
+        el('td', {}, el('span', { class: 'bar s' + r.stage }, el('i', { style: 'width:' + (prog * 100).toFixed(0) + '%' })),
+          el('span', { class: 'num', style: 'margin-left:8px;font-size:12px' }, (r.bounce_atr ?? 0).toFixed(1))),
+        el('td', { class: 'r num' }, r.stage === 3 ? fmt(r.close_needed) : r.stage === 4 ? 'stop ' + fmt(r.stop) : '–'),
+        el('td', { class: 'num' }, r.deadline ? new Date(r.deadline + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : (r.stage === 4 ? 'next open' : '–')));
+      tr.addEventListener('click', () => show(r.market));
+      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(r.market); } });
+      tb.append(tr);
+    });
+    const a = D.account, acct = $('#acct'); acct.replaceChildren();
+    const s = D.summary;
+    [['Balance', a.balance.toLocaleString('en-US', { minimumFractionDigits: 2 }), ''],
+     ['Return', (a.ret_pct >= 0 ? '+' : '') + a.ret_pct.toFixed(2) + '%', a.ret_pct >= 0 ? 'pos' : 'neg'],
+     ['Max drawdown', a.max_dd_pct.toFixed(2) + '%', 'neg'],
+     ['Closed', s.wins + ' won of ' + s.closed, ''], ['Open', String(s.open), ''],
+     ['Open P/L', (a.open_pnl >= 0 ? '+' : '') + (a.open_pnl || 0).toFixed(2), (a.open_pnl || 0) >= 0 ? 'pos' : 'neg']]
+      .forEach(([k, v, c]) => acct.append(el('div', {}, el('span', {}, k), el('b', { class: c }, v))));
+    const db = $('#diary tbody'); db.replaceChildren();
+    [...D.diary].reverse().forEach((r) => {
+      const tr = el('tr', { class: 'pick', tabindex: '0', 'data-m': r.market, 'data-k': r.market + ' ' + r.entry_day },
+        el('td', {}, el('b', { class: 'num' }, r.market)), el('td', { class: 'num' }, r.entry_day),
+        el('td', { class: 'r num' }, fmt(r.entry)), el('td', { class: 'r num' }, fmt(r.stop)), el('td', { class: 'r num' }, fmt(r.target)),
+        el('td', { class: 'r num' }, String(r.size)), el('td', {}, r.status), el('td', { class: 'num' }, r.exit_day || '–'),
+        el('td', { class: 'r num ' + (r.R >= 0 ? 'pos' : 'neg') }, (r.R >= 0 ? '+' : '') + r.R.toFixed(2)),
+        el('td', { class: 'r num ' + (r.pnl_money >= 0 ? 'pos' : 'neg') }, (r.pnl_money >= 0 ? '+' : '') + r.pnl_money.toFixed(2)));
+      const go = () => { show(r.market, r); $('#chart').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+      tr.addEventListener('click', go);
+      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      db.append(tr);
+    });
+    const g = $('#grid'); g.replaceChildren();
+    [...t].sort((x, y) => (x.bounce_atr ?? 99) - (y.bounce_atr ?? 99)).forEach((r) => {
+      const b = el('div', { class: 'mk s' + r.stage, tabindex: '0', role: 'button' }, el('b', {}, r.market),
+        el('span', {}, r.stage_name + (r.open_trade ? ' · in trade' : '')),
+        el('span', { class: 'num' }, (r.bounce_atr ?? 0).toFixed(1) + ' ATR above · fall ' + (r.fall_atr ?? 0)));
+      b.addEventListener('click', () => show(r.market));
+      b.addEventListener('keydown', (e) => { if (e.key === 'Enter') show(r.market); });
+      g.append(b);
+    });
+    $('#foot').textContent = D.rule + '. Backtest: ' + D.backtest.note + '. Paper log of fixed rules since ' +
+      D.diary_start + ', not real money and not advice. Markets: 21 FX crosses, US indices, DXY, oil products.';
+    show((live[0] || t.find((x) => x.open_trade) || t[0]).market);
+  }
+
+  // ---- base pullback section (pullback.json, optional)
+  let P = null, pc = null, pcs = null, pema = [], plines = [], pcur = null, pTrade = null;
+  const PSTAGE = { 3: 's4', 2: 's2', 1: 's1' };
+  const money = (x) => (x >= 0 ? '+' : '') + (x || 0).toFixed(2);
+  function initPb() {
+    if (!window.LightweightCharts || pc) return;
+    pc = LightweightCharts.createChart($('#pbchart'), {
+      autoSize: true, localization: { locale: 'en-US' }, handleScale: { mouseWheel: false },
+      layout: { background: { color: 'transparent' }, textColor: css('--muted'), fontFamily: css('--f-mono') },
+      grid: { vertLines: { color: css('--line') }, horzLines: { color: css('--line') } },
+      rightPriceScale: { borderColor: css('--line') }, timeScale: { borderColor: css('--line'), timeVisible: true } });
+    pcs = pc.addCandlestickSeries({ borderVisible: false });
+    pema = ['--accent', '--vlow', '--brew'].map((c) => pc.addLineSeries({ lineWidth: 1, priceLineVisible: false,
+      lastValueVisible: false, crosshairMarkerVisible: false, color: css(c) }));
+  }
+  function pbShow(mk, trade) {
+    pcur = mk;
+    const tc = trade && (P.trade_charts || {})[trade.market + ' ' + trade.entry_day];
+    pTrade = tc ? trade : null;
+    document.querySelectorAll('#pbsetups tr.pick, #pbdiary tr.pick').forEach((t) => t.classList.toggle('sel',
+      tc ? t.dataset.k === trade.market + ' ' + trade.entry_day : t.dataset.m === mk && !t.dataset.k));
+    $('#pbctitle').textContent = mk + ' · 1h, FX time (New York + 7 h)' + (tc ? ' · diary trade ' + trade.entry_day : '');
+    const leg = $('#pblegend'); leg.replaceChildren();
+    const ch = tc || P.charts[mk], r = P.tracker.find((x) => x.market === mk);
+    if (!pc) { $('#pbcnote').textContent = 'The chart library did not load.'; return; }
+    pc.applyOptions({ layout: { textColor: css('--muted') }, grid: { vertLines: { color: css('--line') }, horzLines: { color: css('--line') } } });
+    pcs.applyOptions({ upColor: css('--enter'), downColor: css('--bad'), wickUpColor: css('--enter'), wickDownColor: css('--bad') });
+    if (!ch) { pcs.setData([]); pema.forEach((s) => s.setData([])); $('#pbcnote').textContent = 'No 1h chart for ' + mk + ' in this run (quiet market).'; return; }
+    pcs.setData(ch.bars.map((b) => ({ time: b[0], open: b[1], high: b[2], low: b[3], close: b[4] })));
+    ['ema20', 'ema50', 'ema100'].forEach((k, i) => {
+      pema[i].applyOptions({ color: css(['--accent', '--vlow', '--brew'][i]) });
+      pema[i].setData(ch[k].map((v, j) => ({ time: ch.bars[j][0], value: v })));
+      leg.append(el('span', { style: '--c:' + css(['--accent', '--vlow', '--brew'][i]) }, el('em', {}), k.toUpperCase()));
+    });
+    plines.forEach((l) => pcs.removePriceLine(l)); plines = [];
+    pcs.setMarkers([]);
+    const add = (price, colorVar, label, dashed) => { if (price === undefined || price === null) return;
+      plines.push(pcs.createPriceLine({ price, color: css(colorVar), lineWidth: 2, lineStyle: dashed ? 2 : 0, axisLabelVisible: true }));
+      leg.append(el('span', { style: '--c:' + css(colorVar) }, el('em', {}), label + ' ' + fmt(price))); };
+    if (tc) {                                          // the diary trade where it was taken: levels, fill / exit markers
+      add(trade.base_top, '--muted', 'base top', true); add(trade.entry, '--accent', 'entry', false);
+      add(trade.stop, '--bad', 'stop', false); add(trade.target, '--enter', 'target', true);
+      const mks = [{ time: tc.fill, position: 'belowBar', color: css('--accent'), shape: 'arrowUp', text: 'fill ' + fmt(trade.entry) }];
+      if (tc.exit != null) mks.push({ time: tc.exit, position: 'aboveBar', color: css(trade.R >= 0 ? '--enter' : '--bad'), shape: 'circle', text: trade.status });
+      pcs.setMarkers(mks.sort((a, b) => a.time - b.time));
+      const iF = tc.bars.findIndex((b) => b[0] >= tc.fill);   // open on the trade; drag left for the base
+      pc.timeScale().setVisibleLogicalRange({ from: Math.max(0, iF - 80), to: tc.bars.length - 1 + 4 });
+      $('#pbcnote').textContent = 'Diary trade: base from ' + trade.base_start + ', breakout ' + trade.breakout_day + ', limit filled ' +
+        trade.entry_day + ' at ' + fmt(trade.entry) + (trade.status === 'open' ? ', still open, ' : ', exit ' + trade.exit_day + ' (' + trade.status + '), ') +
+        (trade.R >= 0 ? '+' : '') + trade.R.toFixed(2) + 'R. Click a setup row to go back to the live chart.';
+      return;
+    }
+    if (r) {
+      add(r.base_top, '--muted', 'base top', true);
+      if (r.stage === 2) add(r.base_low, '--muted', 'base low', true);
+      if (r.stage === 3 && r.armed) add(r.limit, '--accent', 'limit now', true);
+      if (r.stage >= 2) add(r.stop, '--bad', 'stop', false);
+      if (r.open_trade) { add(r.open_trade.entry, '--accent', 'entry', false); add(r.open_trade.stop, '--bad', 'trade stop', false);
+        add(r.open_trade.target, '--enter', 'target', true); }
+      $('#pbcnote').textContent = (r.note || 'Quiet: no base and no live limit.') +
+        (r.open_trade ? '  Open trade since ' + r.open_trade.entry_day + ', ' + (r.open_trade.R >= 0 ? '+' : '') + r.open_trade.R.toFixed(2) + 'R at the last close.' : '');
+    }
+    pc.timeScale().fitContent();
+  }
+  function renderPb() {
+    $('#pbsec').hidden = false; initPb();
+    const ends = Object.values(P.data_end).sort();
+    $('#pbline').textContent = 'Base pullback · crosses longs · 1h data to ' + ends[ends.length - 1];
+    const t = P.tracker, live = t.filter((x) => x.stage >= 2), lim = t.filter((x) => x.stage === 3);
+    const nOpen = P.diary.filter((x) => x.status === 'open').length;
+    $('#pbhead').textContent = lim.length ? lim.length + ' pullback limit' + (lim.length > 1 ? 's' : '') + ' live' :
+      live.length ? live.length + ' base' + (live.length > 1 ? 's' : '') + ' armed, waiting for a breakout' : 'Base pullback: nothing armed';
+    const al = $('#pbalerts'); al.replaceChildren();
+    if (P.alerts.length) { al.append(el('span', { class: 'eyebrow' }, 'New since the last run'));
+      P.alerts.forEach((a) => al.append(el('span', { class: 'alert' }, el('span', { class: 'pill ' + PSTAGE[a.stage] }, a.stage_name), ' ', a.market))); }
+    const tb = $('#pbsetups tbody'); tb.replaceChildren();
+    $('#pbnoset').hidden = live.length > 0;
+    live.forEach((r) => {
+      const tr = el('tr', { class: 'pick', tabindex: '0', 'data-m': r.market },
+        el('td', {}, el('b', { class: 'num' }, r.market)),
+        el('td', {}, el('span', { class: 'pill ' + PSTAGE[r.stage] }, r.stage === 3 && !r.armed ? 'limit (no stack)' : r.stage_name)),
+        el('td', { class: 'r num' }, fmt(r.base_top)), el('td', { class: 'r num' }, fmt(r.stop)),
+        el('td', { class: 'r num' }, r.stage === 3 && r.armed ? fmt(r.limit) : '–'),
+        el('td', { class: 'r num' }, r.stage === 3 ? (r.to_limit_atr1h ?? 0).toFixed(1) + ' ATR1h' : (r.to_break_atr ?? 0).toFixed(1) + ' ATR'),
+        el('td', { class: 'num' }, r.deadline ? new Date(r.deadline + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '–'));
+      tr.addEventListener('click', () => pbShow(r.market));
+      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pbShow(r.market); } });
+      tb.append(tr);
+    });
+    const a = P.account, s = P.summary, acct = $('#pbacct'); acct.replaceChildren();
+    [['Balance', a.balance.toLocaleString('en-US', { minimumFractionDigits: 2 }), ''],
+     ['Return', (a.ret_pct >= 0 ? '+' : '') + a.ret_pct.toFixed(2) + '%', a.ret_pct >= 0 ? 'pos' : 'neg'],
+     ['Max drawdown', a.max_dd_pct.toFixed(2) + '%', 'neg'], ['Closed', s.wins + ' won of ' + s.closed, ''],
+     ['Open', String(nOpen), ''], ['Open P/L', money(a.open_pnl), (a.open_pnl || 0) >= 0 ? 'pos' : 'neg']]
+      .forEach(([k, v, c]) => acct.append(el('div', {}, el('span', {}, k), el('b', { class: c }, v))));
+    const db = $('#pbdiary tbody'); db.replaceChildren();
+    [...P.diary].reverse().forEach((r) => {
+      const tr = el('tr', { class: 'pick', tabindex: '0', 'data-m': r.market, 'data-k': r.market + ' ' + r.entry_day },
+        el('td', {}, el('b', { class: 'num' }, r.market)), el('td', { class: 'num' }, r.entry_day),
+        el('td', { class: 'r num' }, fmt(r.entry)), el('td', { class: 'r num' }, fmt(r.stop)), el('td', { class: 'r num' }, fmt(r.target)),
+        el('td', { class: 'r num' }, String(r.size)), el('td', {}, r.status), el('td', { class: 'num' }, r.exit_day || '–'),
+        el('td', { class: 'r num ' + (r.R >= 0 ? 'pos' : 'neg') }, (r.R >= 0 ? '+' : '') + r.R.toFixed(2)),
+        el('td', { class: 'r num ' + (r.pnl_money >= 0 ? 'pos' : 'neg') }, money(r.pnl_money)));
+      const go = () => { pbShow(r.market, r); $('#pbchart').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+      tr.addEventListener('click', go);
+      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+      db.append(tr);
+    });
+    $('#pbfoot').textContent = P.rule + '. Backtest: ' + P.backtest.note + '. Own paper account since ' + P.diary_start +
+      '; often the same bet as the V-turn longs (both buy crosses after a low).';
+    const first = live[0] || t.find((x) => x.open_trade) || P.diary[P.diary.length - 1];
+    if (first) pbShow(first.market);
+  }
+  const pbRecolor = () => { if (P && pcur) pbShow(pcur, pTrade); };
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', pbRecolor);
+  new MutationObserver(pbRecolor).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  initChart();
+  fetch('pullback.json', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then((p) => { if (p) { P = p; renderPb(); } })
+    .catch((e) => { if (P) { $('#pbsec').hidden = false; $('#pbhead').textContent = 'Base pullback could not be shown';
+      $('#pbcnote').textContent = String(e); } });
+  fetch('vturn.json', { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('vturn.json: HTTP ' + r.status); return r.json(); })
+    .then((d) => { D = d; render(); })
+    .catch((e) => { $('#headline').textContent = 'Data could not be loaded'; $('#runnote').textContent = String(e); });
+})();
+</script>

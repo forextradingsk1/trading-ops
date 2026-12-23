@@ -1,0 +1,16 @@
+# ~/trading is not one project: only the ops files outside the other repos are tracked here.
+# setup/ (trading-setup), strategy-lab/ and backups-repo/ are their own repos.
+/*
+!/.gitignore
+!/scheduled/
+!/.claude/
+/.claude/*
+!/.claude/skills/
+
+scheduled/logs/
+scheduled/out/
+__pycache__/
+*.pyc
+*.bak*
+*.err
+*.out

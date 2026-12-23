@@ -1,0 +1,9 @@
+[Unit]
+Description=Paper strategies morning update (data, diaries, Telegram summary, tailnet pages)
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=TZ=Europe/Helsinki
+ExecStart=%h/trading/scheduled/morning_update.sh
+TimeoutStartSec=2h

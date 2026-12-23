@@ -1,0 +1,10 @@
+[Unit]
+Description=BTC RSI(2) dip paper tracker (Binance daily, Telegram watch / taken / closed)
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=TZ=Europe/Helsinki
+WorkingDirectory=%h/trading/strategy-lab/strategies/crypto_positioning
+ExecStart=%h/trading/.venv/bin/python %h/trading/strategy-lab/strategies/crypto_positioning/live_rsi2.py
+TimeoutStartSec=5min
