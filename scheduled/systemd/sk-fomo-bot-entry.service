@@ -1,0 +1,7 @@
+[Unit]
+Description=sk: fomo_bot entry
+
+[Service]
+Type=oneshot
+ExecStart=/home/kaitsu/trading/jobs/scripts/jobs/fomo-bot-entry.sh
+SyslogIdentifier=sk-fomo-bot-entry

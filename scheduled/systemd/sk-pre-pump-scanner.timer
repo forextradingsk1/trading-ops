@@ -1,0 +1,9 @@
+[Unit]
+Description=sk: pre_pump D+0 scanner every 2 min (scanner gates its own active hours)
+
+[Timer]
+OnCalendar=Mon..Fri 08..11:00/2:00 America/New_York
+Persistent=false
+
+[Install]
+WantedBy=timers.target

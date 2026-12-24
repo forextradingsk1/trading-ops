@@ -1,0 +1,7 @@
+[Unit]
+Description=sk: Monthly futures-roll container restart
+
+[Service]
+Type=oneshot
+ExecStart=/home/kaitsu/trading/jobs/scripts/jobs/futures-roll-restart.sh
+SyslogIdentifier=sk-futures-roll-restart

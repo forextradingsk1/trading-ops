@@ -1,0 +1,7 @@
+[Unit]
+Description=sk: FOMO post-close scanner
+
+[Service]
+Type=oneshot
+ExecStart=/home/kaitsu/trading/jobs/scripts/jobs/fomo-scanner.sh
+SyslogIdentifier=sk-fomo-scanner

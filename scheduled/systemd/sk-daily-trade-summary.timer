@@ -1,0 +1,9 @@
+[Unit]
+Description=sk: Daily trade summary (Telegram)
+
+[Timer]
+OnCalendar=Mon..Fri 09:29 America/New_York
+Persistent=false
+
+[Install]
+WantedBy=timers.target

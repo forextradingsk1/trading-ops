@@ -1,0 +1,7 @@
+[Unit]
+Description=sk: pre_pump D+0 scanner every 2 min (scanner gates its own active hours)
+
+[Service]
+Type=oneshot
+ExecStart=/home/kaitsu/trading/jobs/scripts/jobs/pre-pump-scanner.sh
+SyslogIdentifier=sk-pre-pump-scanner

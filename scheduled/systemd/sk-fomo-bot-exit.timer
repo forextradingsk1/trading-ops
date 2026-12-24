@@ -1,0 +1,9 @@
+[Unit]
+Description=sk: fomo_bot exit
+
+[Timer]
+OnCalendar=Mon..Fri 15:55 America/New_York
+Persistent=false
+
+[Install]
+WantedBy=timers.target

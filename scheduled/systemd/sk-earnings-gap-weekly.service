@@ -1,0 +1,7 @@
+[Unit]
+Description=sk: Earnings gap weekly report
+
+[Service]
+Type=oneshot
+ExecStart=/home/kaitsu/trading/jobs/scripts/jobs/earnings-gap-weekly.sh
+SyslogIdentifier=sk-earnings-gap-weekly

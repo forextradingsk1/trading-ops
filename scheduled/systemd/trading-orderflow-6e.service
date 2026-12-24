@@ -1,0 +1,16 @@
+[Unit]
+Description=6E order-flow recorder (read-only): IB tick-by-tick trades / quotes / depth -> footprint, delta, profiles -> ~/trading/pages/orderflow-6e (strategy-lab/strategies/orderflow/recorder.py)
+After=network-online.target docker.service
+
+[Service]
+WorkingDirectory=%h/trading/strategy-lab
+# ib-gateway-paper-2 (port 4005) = real-time CME; clientId 183 (NQ 179, ES 180, engine 178)
+Environment=IB_DATA_PORT=4005
+Environment=ORDERFLOW_CLIENT_ID=183
+Environment=ORDERFLOW_SYM=6E
+ExecStart=%h/trading/.venv/bin/python -u strategies/orderflow/recorder.py
+Restart=always
+RestartSec=60
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,9 @@
+[Unit]
+Description=GEX level findings diary, Saturdays 09:00 Helsinki
+
+[Timer]
+OnCalendar=Sat 09:00 Europe/Helsinki
+Persistent=true
+
+[Install]
+WantedBy=timers.target

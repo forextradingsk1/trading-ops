@@ -1,0 +1,7 @@
+[Unit]
+Description=sk: Daily trade summary (Telegram)
+
+[Service]
+Type=oneshot
+ExecStart=/home/kaitsu/trading/jobs/scripts/jobs/daily-trade-summary.sh
+SyslogIdentifier=sk-daily-trade-summary

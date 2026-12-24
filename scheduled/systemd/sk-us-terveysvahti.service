@@ -1,0 +1,7 @@
+[Unit]
+Description=sk: US health watch (Telegram)
+
+[Service]
+Type=oneshot
+ExecStart=/home/kaitsu/trading/jobs/scripts/jobs/us-terveysvahti.sh
+SyslogIdentifier=sk-us-terveysvahti

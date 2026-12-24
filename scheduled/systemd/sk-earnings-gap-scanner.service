@@ -1,0 +1,7 @@
+[Unit]
+Description=sk: Earnings gap scanner
+
+[Service]
+Type=oneshot
+ExecStart=/home/kaitsu/trading/jobs/scripts/jobs/earnings-gap-scanner.sh
+SyslogIdentifier=sk-earnings-gap-scanner

@@ -1,0 +1,7 @@
+[Unit]
+Description=sk: Weekly futures-roll reminder
+
+[Service]
+Type=oneshot
+ExecStart=/home/kaitsu/trading/jobs/scripts/jobs/futures-roll-reminder.sh
+SyslogIdentifier=sk-futures-roll-reminder

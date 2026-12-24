@@ -1,0 +1,9 @@
+[Unit]
+Description=sk: Post-scan health check
+
+[Timer]
+OnCalendar=Mon..Fri 16:40 America/New_York
+Persistent=false
+
+[Install]
+WantedBy=timers.target

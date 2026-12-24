@@ -1,0 +1,9 @@
+[Unit]
+Description=sk: Momentum-breakout adjusted daily update + scanner
+
+[Timer]
+OnCalendar=Mon..Fri 16:32 America/New_York
+Persistent=false
+
+[Install]
+WantedBy=timers.target

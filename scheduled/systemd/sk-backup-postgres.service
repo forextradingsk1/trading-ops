@@ -1,0 +1,7 @@
+[Unit]
+Description=sk: Nightly Postgres dump + rotation (/home/kaitsu/trading/backups)
+
+[Service]
+Type=oneshot
+ExecStart=/home/kaitsu/trading/jobs/scripts/jobs/backup-postgres.sh
+SyslogIdentifier=sk-backup-postgres

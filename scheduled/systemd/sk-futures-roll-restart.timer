@@ -1,0 +1,9 @@
+[Unit]
+Description=sk: Monthly futures-roll container restart
+
+[Timer]
+OnCalendar=*-*-22 03:00 UTC
+Persistent=false
+
+[Install]
+WantedBy=timers.target

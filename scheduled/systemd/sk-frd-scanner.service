@@ -1,0 +1,7 @@
+[Unit]
+Description=sk: First red day scanner
+
+[Service]
+Type=oneshot
+ExecStart=/home/kaitsu/trading/jobs/scripts/jobs/frd-scanner.sh
+SyslogIdentifier=sk-frd-scanner

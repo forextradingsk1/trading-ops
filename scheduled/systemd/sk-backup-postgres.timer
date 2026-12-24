@@ -1,0 +1,9 @@
+[Unit]
+Description=sk: Nightly Postgres dump + rotation (/home/kaitsu/trading/backups)
+
+[Timer]
+OnCalendar=*-*-* 01:00 UTC
+Persistent=false
+
+[Install]
+WantedBy=timers.target

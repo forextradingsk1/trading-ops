@@ -1,0 +1,9 @@
+[Unit]
+Description=GEX level findings diary (weekly: price at the GEX levels -> strategies/orderflow/gex/diary)
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/trading/strategy-lab
+ExecStart=%h/trading/.venv/bin/python -u strategies/orderflow/gex_diary.py
+TimeoutStartSec=900

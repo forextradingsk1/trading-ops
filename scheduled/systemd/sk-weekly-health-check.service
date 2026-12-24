@@ -1,0 +1,7 @@
+[Unit]
+Description=sk: Weekly health check
+
+[Service]
+Type=oneshot
+ExecStart=/home/kaitsu/trading/jobs/scripts/jobs/weekly-health-check.sh
+SyslogIdentifier=sk-weekly-health-check

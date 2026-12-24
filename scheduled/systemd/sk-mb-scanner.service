@@ -1,0 +1,7 @@
+[Unit]
+Description=sk: Momentum-breakout adjusted daily update + scanner
+
+[Service]
+Type=oneshot
+ExecStart=/home/kaitsu/trading/jobs/scripts/jobs/mb-scanner.sh
+SyslogIdentifier=sk-mb-scanner

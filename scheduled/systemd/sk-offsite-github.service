@@ -1,0 +1,7 @@
+[Unit]
+Description=sk: Off-site critical-table dump to GitHub trading-backups
+
+[Service]
+Type=oneshot
+ExecStart=/home/kaitsu/trading/jobs/scripts/jobs/offsite-github.sh
+SyslogIdentifier=sk-offsite-github

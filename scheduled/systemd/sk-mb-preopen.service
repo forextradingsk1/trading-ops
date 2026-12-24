@@ -1,0 +1,7 @@
+[Unit]
+Description=sk: Momentum-breakout pre-open reminder
+
+[Service]
+Type=oneshot
+ExecStart=/home/kaitsu/trading/jobs/scripts/jobs/mb-preopen.sh
+SyslogIdentifier=sk-mb-preopen

@@ -1,0 +1,9 @@
+[Unit]
+Description=sk: Earnings gap scanner
+
+[Timer]
+OnCalendar=Mon..Fri 09:35 America/New_York
+Persistent=false
+
+[Install]
+WantedBy=timers.target

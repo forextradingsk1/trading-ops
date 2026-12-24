@@ -1,0 +1,9 @@
+[Unit]
+Description=sk: Off-site critical-table dump to GitHub trading-backups
+
+[Timer]
+OnCalendar=*-*-* 01:30 UTC
+Persistent=false
+
+[Install]
+WantedBy=timers.target

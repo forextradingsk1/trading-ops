@@ -1,0 +1,7 @@
+[Unit]
+Description=sk: Post-scan health check
+
+[Service]
+Type=oneshot
+ExecStart=/home/kaitsu/trading/jobs/scripts/jobs/daily-post-scan-health.sh
+SyslogIdentifier=sk-daily-post-scan-health

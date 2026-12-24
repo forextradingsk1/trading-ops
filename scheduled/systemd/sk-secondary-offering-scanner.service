@@ -1,0 +1,7 @@
+[Unit]
+Description=sk: Secondary offering scanner
+
+[Service]
+Type=oneshot
+ExecStart=/home/kaitsu/trading/jobs/scripts/jobs/secondary-offering-scanner.sh
+SyslogIdentifier=sk-secondary-offering-scanner

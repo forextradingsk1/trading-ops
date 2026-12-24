@@ -1,0 +1,9 @@
+[Unit]
+Description=sk: First red day scanner
+
+[Timer]
+OnCalendar=Mon..Fri 16:22 America/New_York
+Persistent=false
+
+[Install]
+WantedBy=timers.target

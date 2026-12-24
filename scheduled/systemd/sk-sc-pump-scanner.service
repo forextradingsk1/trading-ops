@@ -1,0 +1,7 @@
+[Unit]
+Description=sk: sc_pump post-close scanner
+
+[Service]
+Type=oneshot
+ExecStart=/home/kaitsu/trading/jobs/scripts/jobs/sc-pump-scanner.sh
+SyslogIdentifier=sk-sc-pump-scanner
