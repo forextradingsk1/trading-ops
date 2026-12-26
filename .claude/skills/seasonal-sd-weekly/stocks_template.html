@@ -215,6 +215,13 @@
         <tbody id="calmrows"></tbody>
       </table></div>
     </div>
+    <div class="card" id="seasoncard" style="margin-bottom:16px" hidden>
+      <div class="card-head"><h3>Does the season filter help?</h3><span class="small" id="seasonnote"></span></div>
+      <div class="tbl"><table>
+        <thead><tr><th>Book</th><th>Group</th><th>Open</th><th>Closed</th><th>Won</th><th>Total</th><th>Average</th></tr></thead>
+        <tbody id="seasonrows"></tbody>
+      </table></div>
+    </div>
     <div class="diary" id="diary"></div>
   </section>
 
@@ -575,6 +582,16 @@
     $("calmrows").innerHTML = ["nasdaq", "helsinki"].flatMap((b) => N.map(([k, n]) => { const x = g.books[b][k];
       return `<tr><td>${bookPill(b)}</td><td>${n}</td><td class="num">${x.open}</td><td class="num">${x.closed}</td><td class="num">${x.wins}</td><td class="num">${x.closed ? r(x.total_R) : "&ndash;"}</td><td class="num">${x.closed ? r(x.total_R / x.closed) : "&ndash;"}</td></tr>`; })).join("");
   }
+  // the same rule with and without the season gate (season_test.py)
+  function seasonTest(D) {
+    const g = D.season_test;
+    $("seasoncard").hidden = !g;
+    if (!g) return;
+    const r = (x) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}R`, N = [["in", "in season (traded)"], ["out", "out of season (only counted)"]];
+    $("seasonnote").textContent = `first touches from ${fmtDate(g.start)}, no limit on open trades, closed trades only in the result`;
+    $("seasonrows").innerHTML = ["nasdaq", "helsinki"].flatMap((b) => N.map(([k, n]) => { const x = g.books[b][k];
+      return `<tr><td>${bookPill(b)}</td><td>${n}</td><td class="num">${x.open}</td><td class="num">${x.closed}</td><td class="num">${x.wins}</td><td class="num">${x.closed ? r(x.total_R) : "&ndash;"}</td><td class="num">${x.closed ? r(x.total_R / x.closed) : "&ndash;"}</td></tr>`; })).join("");
+  }
   const diaryCalm = (v) => v === "" || v == null || v === "nan" ? "" : ` <span class="pill ${+v >= 80 ? "p-top" : +v >= 50 ? "p-ok" : +v < 20 ? "p-warn" : "p-mute"}" title="calm score on the day of purchase (label only)">${+v >= 80 ? "top calm" : "calm"} ${Math.round(+v)}</span>`;
   function account(D) {
     const a = D.books.nasdaq.account, h = D.books.helsinki.account;
@@ -622,6 +639,7 @@
       `Monthly label (from 26 Dec 2026; a label, not a filter): whether the daily zone lies at least half inside (nested), touches or lies outside the stock's live monthly demand zones; none = it has no live one. Backtest 2013-26, nested or touching against the rest: all Nasdaq +0.32R (270 trades) against +0.34R (1,005); Nasdaq with a calm score of 50 or more +0.74R (149) against +0.36R (572), still within chance; all Helsinki +0.41R (119) against +0.24R (413), only from 2021 on. New trades will show whether it matters.`,
       `Company figures (from 26 Dec 2026; information only, not in the ranking): five simple measures that research links to how companies do over years - profitability, profit backed by cash, price against profit, debt, and whether the share count grows. Limits were fixed in advance. On the Nasdaq S/D trades of 2013-26, using only filings known at the time, they did not help: companies above the median made +0.27R a trade (489), the rest +0.41R (678). S/D trades last weeks, these figures work over years. Helsinki has too little history to test. Yahoo leaves large one-off costs out of operating profit, so a net loss is flagged separately.`,
       `Second Nasdaq book (from 26 Dec 2026, paper only, forward trades only): 18 trader programs changed the rule's settings on 2016-26 and a fixed judge counted the R. The best version changes nine settings: base candles up to 0.6 ATR, departure 0.5 ATR, limit 25% into the zone, season 7/10 with 14 days left, 3R of room, no early-entry skip, stop to entry after a close at +2R, 120-day limit. One look at 2013 - Oct 2016: 743 trades, +197R, against 254 trades and +13R for the current rule (p 0.005). Reasons for care: it trades three times as often in stocks that mostly rose, it beat random entries in the same stock by only +0.13R a trade there (p 0.09), and in 2025-26 it made about +28R against +51R. The same training found nothing better for Helsinki or for FX and commodities.`,
+      `Season test (from 26 Dec 2026; a count, not a filter): every first touch the rule would buy if it ignored the calendar, split by whether a BUY window was active that day. In the 2013-26 backtest the right calendar was hardly better than wrong ones for stocks (+0.01R a trade Nasdaq, +0.04R Helsinki). First reading after 12 months; a year of trades can only show a difference of roughly 0.5R a trade.`,
       `Paper accounts: each book starts at 10,000; every trade risks ${r.risk_pct}% of the balance at its fill; P/L = R result x the amount risked, compounding. Trades before the first live run (3 Nov 2026) were added in a backfill. Diary files: live_stocks/diary.csv / .md / .xlsx.`,
     ].map((x) => `<li>${x}</li>`).join("");
   }
@@ -635,7 +653,7 @@
 
   fetch("stocks.json", { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error("stocks.json " + r.status); return r.json(); }).then((D) => {
     DATA = D; D.watch = D.watch || []; D.stale = D.stale || []; ALL = D.setups.concat(D.watch, (D.trained || {}).setups || []);
-    header(D); render(); account(D); calmGroups(D); method(D);
+    header(D); render(); account(D); calmGroups(D); seasonTest(D); method(D);
     ["saAcc", "saRisk"].forEach((id) => $(id).addEventListener("input", () => small(DATA)));
     $("stale").textContent = D.stale.length ? `Not listed, data not current (last bar more than 3 days behind): ${D.stale.join(", ")}.` : "";
     const sk = D.skipped || [];

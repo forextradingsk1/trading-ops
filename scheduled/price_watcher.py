@@ -19,7 +19,8 @@ Events
                 Yahoo GC=F 1- / 5-minute bars, finished 15m candles): price in a live 4h gap, a new paper entry
                 (15m sweep and close back), stop moved to breakeven, trade closed. Entries and exits are the rules'
                 own, not a price test. Only entries / exits of the last 2 days are sent (the diary is rebuilt every run).
-Prices: Yahoo, the same tickers as the scanners for indices / metals / oil (^NDX, GC=F, CL=F ...), XXXYYY=X for FX,
+Prices: Yahoo, the same tickers as the scanners for indices / gold / oil (^NDX, GC=F, CL=F ...), XXXYYY=X for FX; silver = IB spot
+(silver_ib.recent, SI=F scaled to spot as a backup), as in the scan;
 NQ=F / ES=F for the opening hour (front month; the scan rolls a week before expiry, so near a roll the levels can
 differ). Quiet outside the FX week (Fri 21:00 - Sun 21:00 UTC).
 
@@ -29,6 +30,7 @@ Usage: python scheduled/price_watcher.py            # check and send
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 import urllib.parse
@@ -38,7 +40,9 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 NY = ZoneInfo("America/New_York")
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+os.environ.setdefault("IB_DATA_PORT", "4005")             # paper 2, as in trading-morning.service.d (4002 is off since 2026-12-12)
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "Seasonality")]
+import silver_ib                                          # noqa: E402
 import telegram_alerts as A                               # noqa: E402
 
 STATE = A.CFG / "watch_state.json"
@@ -54,8 +58,31 @@ def ticker(m):
     return TICKER.get(m, f"{m}=X" if len(m) == 6 else None)
 
 
+def yahoo_5m(t, days="2d"):
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(t)}?interval=5m&range={days}"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    r = json.load(urllib.request.urlopen(req, timeout=20))["chart"]["result"][0]
+    q = r["indicators"]["quote"][0]
+    return [(ts, h, l, c) for ts, h, l, c in zip(r["timestamp"], q["high"], q["low"], q["close"])
+            if h is not None and l is not None and c is not None]
+
+
+def silver_since(since):
+    try:
+        rows, why = silver_ib.recent(lambda: yahoo_5m("SI=F", "5d"))
+        if why:
+            log(f"XAGUSD: {why}")
+        rows = [x for x in rows if x[0] + 300 > since]
+        return (max(x[1] for x in rows), min(x[2] for x in rows), rows[-1][3]) if rows else None
+    except Exception as e:
+        log(f"XAGUSD: {e}")
+        return None
+
+
 def bars_since(m, since):
     """(high, low, last) of Yahoo 5-minute bars after `since` (unix seconds), or None."""
+    if m == "XAGUSD":
+        return silver_since(since)
     t = ticker(m)
     if not t:
         return None
