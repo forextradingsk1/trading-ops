@@ -114,12 +114,41 @@
     <h2>Best picks</h2>
     <p class="sub">The tradable setups below, calmest stock first, up to five per book. Calm score 0-100: how little the
       stock swings (60-day volatility) and how little it follows the index (1-year beta) compared with the others in its
-      book. A ranking only: the rule and the paper diary still take every setup. Click a row for its analysis and chart.</p>
+      book. A ranking only: the rule and the paper diary still take every setup. Click a row to see its chart and analysis below.</p>
     <div class="tbl"><table>
       <thead><tr><th>#</th><th>Stock</th><th>Book</th><th>Calm score</th><th>Distance</th><th>Target</th><th>Season left</th><th>Company</th><th>Worth knowing</th></tr></thead>
       <tbody id="picks"></tbody>
     </table></div>
     <p class="small" id="picknote"></p>
+  </section>
+
+  <section class="card" id="chartcard">
+    <div class="card-head"><h3 id="ctitle">Chart</h3><span class="small" id="cdate"></span></div>
+    <div id="chart"></div>
+    <div class="legend">
+      <span><i style="border-color:var(--accent)"></i>limit</span>
+      <span><i style="border-color:var(--short);border-top-style:dashed"></i>stop</span>
+      <span><i style="border-color:var(--ok);border-top-style:dashed"></i>target</span>
+      <span><i style="border-color:var(--muted);border-top-style:dotted"></i>daily zone</span>
+      <span><i style="border-color:var(--wzone);border-top-style:dotted"></i>weekly zones</span>
+    </div>
+    <div class="plan" id="cplan"></div>
+    <div id="cbasics"></div>
+  </section>
+
+  <section id="smallsec" hidden>
+    <h2>Small account</h2>
+    <p class="sub">What each Nasdaq setup with a calm score of 50 or more would need on a small account, current rule. Change the two numbers to
+      see other sizes. A calculator for testing, not advice.</p>
+    <div class="tabs" style="align-items:center;gap:8px 18px">
+      <label class="small">Account &euro; <input id="saAcc" type="number" min="100" step="100" value="2000" style="width:90px;font:inherit;padding:4px 6px;color:inherit;background:var(--surface);border:1px solid var(--border);border-radius:4px"></label>
+      <label class="small">Risk per trade &euro; <input id="saRisk" type="number" min="1" step="1" value="20" style="width:70px;font:inherit;padding:4px 6px;color:inherit;background:var(--surface);border:1px solid var(--border);border-radius:4px"></label>
+    </div>
+    <div class="tbl"><table>
+      <thead><tr><th>Stock</th><th>Limit $</th><th>Stop $</th><th>Shares</th><th>Position</th><th>Loss at stop</th><th>IB fees</th><th>Whole shares only</th></tr></thead>
+      <tbody id="small"></tbody>
+    </table></div>
+    <p class="small" id="smallnote"></p>
   </section>
 
   <section>
@@ -165,20 +194,6 @@
       <thead><tr><th>Bought</th><th>Stock</th><th>Entry</th><th>Stop</th><th>Target</th><th>Result</th><th>Sold</th></tr></thead>
       <tbody id="ttrades"></tbody>
     </table></div>
-  </section>
-
-  <section class="card" id="chartcard">
-    <div class="card-head"><h3 id="ctitle">Chart</h3><span class="small" id="cdate"></span></div>
-    <div class="plan" id="cplan"></div>
-    <div id="cbasics"></div>
-    <div id="chart"></div>
-    <div class="legend">
-      <span><i style="border-color:var(--accent)"></i>limit</span>
-      <span><i style="border-color:var(--short);border-top-style:dashed"></i>stop</span>
-      <span><i style="border-color:var(--ok);border-top-style:dashed"></i>target</span>
-      <span><i style="border-color:var(--muted);border-top-style:dotted"></i>daily zone</span>
-      <span><i style="border-color:var(--wzone);border-top-style:dotted"></i>weekly zones</span>
-    </div>
   </section>
 
   <section>
@@ -272,12 +287,16 @@
 
   // calm score (research/stock_picks): a ranking between setups, never a filter
   const calmPill = (c) => !c ? "" : `<span class="pill ${c.band === "calm" ? "p-ok" : c.band === "wild" ? "p-warn" : "p-mute"}" title="Swings more than ${c.vol_rank}% and follows the index more than ${c.beta_rank}% of its book">calm ${c.score}</span>`;
+  // where the daily zone sits against the monthly demand zones: a label, never a filter
+  const inMonth = (s) => s.monthly === "nested" || s.monthly === "touching";
+  const monthPill = (s) => !s.monthly ? "" : `<span class="pill ${inMonth(s) ? "p-ok" : "p-mute"}" title="where the daily zone sits against the monthly demand zones (label only)">monthly ${esc(s.monthly)}</span>`;
   const bigSwing = (s) => s.risk_pct >= 8;
   function known(s) {                                    // facts to know, not part of the score
     const out = [], b = s.basics, w = s.window || {};
     if ((s.open_trades || []).length) out.push("already in a trade");
     if (s.status !== "window active") out.push(`season starts in ${w.starts_in} d`);
     else if (w.ends_in <= 14) out.push(`season ends in ${w.ends_in} d`);
+    if (inMonth(s)) out.push(s.monthly === "nested" ? "inside a monthly zone" : "touches a monthly zone");
     if (b && b.net_loss) out.push("net loss over 12 months");
     if (bigSwing(s)) out.push(`wide stop, ${s.risk_pct.toFixed(1)}%`);
     return out;
@@ -299,6 +318,26 @@
     $("picknote").textContent = notes.join(" ");
     wire($("picks"));
   }
+  // small-account sizes: IB fixed price for US stocks, 0.005 $ a share, at least 1 $ and at most 1 % of the order
+  const ibFee = (n, px) => Math.min(Math.max(1, 0.005 * n), 0.01 * n * px);
+  function small(D) {
+    const fx = D.eurusd, acc = parseFloat($("saAcc").value), risk = parseFloat($("saRisk").value);
+    $("smallsec").hidden = !fx || BOOK === "helsinki";
+    if (!fx) return;
+    const list = D.setups.filter((s) => s.book === "nasdaq" && !s.skip && s.calm && s.calm.score >= 50).sort((a, b) => b.calm.score - a.calm.score);
+    const eur = (v) => `€${v.toFixed(v < 10 ? 2 : 0)}`, ok = acc > 0 && risk > 0;
+    $("small").innerHTML = !ok ? '<tr><td colspan="8" class="small">Enter an account size and a risk above zero.</td></tr>' : list.map((s) => {
+      const per = s.entry - s.stop, want = risk * fx.rate / per, n = Math.min(want, acc * fx.rate / s.entry), w = Math.floor(n + 1e-9);
+      const pos = n * s.entry / fx.rate, loss = n * per / fx.rate, fee = (ibFee(n, s.entry) + ibFee(n, s.stop)) / fx.rate;
+      const whole = w < 1 ? '<span class="pill p-warn">not possible</span>' : `${w} <span class="small">= ${eur(w * s.entry / fx.rate)}, risks ${eur(w * per / fx.rate)}</span>`;
+      return `<tr class="pick" tabindex="0" data-i="${ALL.indexOf(s)}"><td class="mk">${esc(s.market)}<br>${calmPill(s.calm)}</td><td class="num">${s.entry}</td><td class="num">${s.stop}</td>
+        <td class="num">${n.toFixed(2)}</td><td class="num">${eur(pos)} <span class="small">${Math.round(100 * pos / acc)}%</span>${n < want - 1e-9 ? '<br><span class="small">limited by the account</span>' : ""}</td>
+        <td class="num">${eur(loss)}</td><td class="num">${eur(fee)} <span class="small">${Math.round(100 * fee / loss)}% of the risk</span></td><td class="num">${whole}</td></tr>`;
+    }).join("") || '<tr><td colspan="8" class="small">No tradable Nasdaq setup scores 50 or more today.</td></tr>';
+    $("smallnote").textContent = `Dollars at ${fx.rate} per euro (${fmtDate(fx.date)}). Fees: IB fixed price for US stocks, $0.005 a share, at least $1 per order, for buying and selling; currency conversion and interest not included. ` +
+      `"Shares" may include part shares. Positions together above 100% mean borrowing; in the backtest borrowing added little and deepened the falls. A price gap can lose more than the amount shown.`;
+    wire($("small"));
+  }
   function trained(D) {
     const t = D.trained;
     $("trainedsec").hidden = !t || BOOK === "helsinki";
@@ -310,7 +349,7 @@
       <td class="mk">${esc(s.market)}${s.more_zones ? `<br><span class="small">+${s.more_zones} further</span>` : ""}${(s.open_trades || []).length ? '<br><span class="small">already in a trade</span>' : ""}</td>
       <td>${esc(s.window.label)} <span class="small">${s.window.starts_in ? `starts in ${s.window.starts_in} d` : `${s.window.ends_in} d left`} · ${s.window.wins}/10</span></td>
       <td class="num">${s.entry}</td><td class="num">${s.stop}</td><td class="num">${s.target} <span class="small">${s.target_R.toFixed(1)}R</span></td>
-      <td class="num">${s.dist_atr.toFixed(1)} ATR</td><td>${calmPill(s.calm)}</td><td>${basicsPill(s.basics)}</td></tr>`).join("")
+      <td class="num">${s.dist_atr.toFixed(1)} ATR</td><td>${calmPill(s.calm)}${s.monthly ? `<br>${monthPill(s)}` : ""}</td><td>${basicsPill(s.basics)}</td></tr>`).join("")
       || '<tr><td colspan="8" class="small">No setup within 5 ATR.</td></tr>';
     $("tnote").textContent = `Counting new trades from ${fmtDate(t.start)}; "current book" is the current Nasdaq book's closed trades bought since the same day. ` +
       `Same money rules: ${D.rules.risk_pct}% risk, at most ${D.rules.max_open} open trades.` + (t.capped ? ` ${t.capped} fill${t.capped === 1 ? "" : "s"} skipped because the book was full.` : "");
@@ -322,7 +361,11 @@
   }
   function wire(tb) {
     tb.querySelectorAll("tr.pick").forEach((tr) => {
-      const go = () => select(+tr.dataset.i);
+      const go = () => {
+        select(+tr.dataset.i);
+        const b = $("chart").getBoundingClientRect();       // clicked far from the chart: bring it into view
+        if (b.top < 0 || b.bottom > innerHeight) $("chartcard").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      };
       tr.addEventListener("click", go);
       tr.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
     });
@@ -365,7 +408,7 @@
         ? `${esc(w.label)} <span class="small">day ${w.day}/${w.length} · ${w.wins}/10</span>`
         : `${esc(w.label)} <span class="small">starts in ${w.starts_in} d · ${w.wins}/10</span>`;
       const tgt = s.skip ? `<span class="small">${esc(s.why)}</span>` : `${s.target} <span class="small">${s.target_R.toFixed(1)}R</span>`;
-      const wk = s.weekly ? `<br><span class="pill p-mute" title="where the daily zone sits against the weekly demand zones (tag only)">weekly ${esc(s.weekly)}</span>` : "";
+      const wk = s.weekly ? `<br><span class="pill p-mute" title="where the daily zone sits against the weekly demand zones (tag only)">weekly ${esc(s.weekly)}</span>` : "", mo = s.monthly ? `<br>${monthPill(s)}` : "";
       const f = s.fund, fd = f ? `<br>${fundPill(f.score, f.band, f.value,
         `Fundamental score ${f.score}/100 (${f.band} band) from the ${f.quarter} quarter (filed ${f.filed}): ` +
         Object.entries(f.factors || {}).map(([k, v]) => `${k} ${v}`).join(", ") +
@@ -374,7 +417,7 @@
       const cl = (s.calm ? `<br>${calmPill(s.calm)}` : "") + (s.cls ? `<br>${clsPill(s.cls.cls, s.cls.why)}` : "");
       const inTrade = (s.open_trades || []).map((o) => `<br><span class="pill p-in" title="open trade, entry ${esc(o.entry)}">in trade ▲ ${o.R >= 0 ? "+" : ""}${o.R.toFixed(2)}R</span><br><span class="small">since ${esc(o.fill_date)}</span>`).join("");
       return `<tr class="pick${s.skip ? " skip" : ""}" tabindex="0" data-i="${i}">
-        <td class="mk">${esc(s.market)}${s.more_zones ? `<br><span class="small">+${s.more_zones} further</span>` : ""}${cl}${wk}${fd}${inTrade}</td><td>${bookPill(s.book)}</td><td>${season}</td>
+        <td class="mk">${esc(s.market)}${s.more_zones ? `<br><span class="small">+${s.more_zones} further</span>` : ""}${cl}${wk}${mo}${fd}${inTrade}</td><td>${bookPill(s.book)}</td><td>${season}</td>
         <td class="num">${s.entry}</td><td class="num">${s.stop}</td><td class="num">${tgt}</td>
         <td class="num">${s.dist_atr.toFixed(1)} ATR</td><td>${hist(s)}</td></tr>`;
     }).join("");
@@ -401,7 +444,7 @@
   function select(i) {
     const s = ALL[i];
     if (!s) return;
-    document.querySelectorAll("#picks tr, #setups tr, #watch tr, #tsetups tr").forEach((tr) => tr.classList.toggle("sel", +tr.dataset.i === i));
+    document.querySelectorAll("#picks tr, #small tr, #setups tr, #watch tr, #tsetups tr").forEach((tr) => tr.classList.toggle("sel", +tr.dataset.i === i));
     const ch = DATA.charts[s.market];
     $("ctitle").textContent = `${s.market} BUY at ${s.entry}${s.book === "trained" ? " (second book)" : ""}`;
     $("cdate").textContent = `${bookName(s.book)} · zone formed ${fmtDate(s.zone_formed)} · last close ${ch ? ch.candles[ch.candles.length - 1][4] : ""}`;
@@ -556,6 +599,7 @@
       `Fundamental tag (Nasdaq only, from 8 Nov 2026; a tag, not a filter): a 0-100 score from the company's SEC filings as known before the fill - revenue growth, operating-margin change, cash, dilution and valuation (operating profit / market cap ranked among the Nasdaq 100, loss-makers last), with the weights of Sakke's small-cap analyst. Bands: top ${r.fund_top ?? 72}+ (green), bottom under ${r.fund_bottom ?? 64} (red); valuation cheap / middle / expensive = thirds of the ranking. Backtest (exp71, Nasdaq season trades 2016-20 / 2021-26): top band +0.49 / +0.67R, bottom band +0.72 / +0.08R - a recent effect; the expensive third was the weakest in both halves (+0.38 / +0.37R vs cheap +0.60 / +0.41R). Helsinki has no free filing history, so no score there.`,
       `Stock class (from 19 Nov 2026; a tag, not a filter - every setup is still taken): <b>A post-turn</b> (green, Nasdaq only) = the fill falls in the 61 sessions from a QQQ correction turn - QQQ closed at least 10% below its high, then back above its 50-day average; <b>C high beta</b> (amber) = the stock's 1-year beta to its index (QQQ / OMX Helsinki GI) is in the top third of its book that day; <b>B normal</b> = everything else. A beats beta. Backtest (exp85c, season-book trades 2016-20 / 2021-26): Nasdaq A +0.91 / +0.82R, B +0.41 / +0.38R, C +0.11 / +0.08R; Helsinki B +0.69 / +0.38R, C -0.13 / +0.19R. High-beta stocks tend to run through demand zones; after a turn the market lifts every zone, high beta included (+1.00R). Caveats: the classes were settled on the same trades, and A rests on 8 turns (2020 and 2021 carry much of it). RS leadership and revenue growth were tested too (exp85) and add nothing to zone entries. Hover a class tag for its reason.`,
       `Calm score (from 26 Dec 2026; a ranking, not a filter): 100 minus the average of the stock's ranks in its book by 60-day volatility and by 1-year beta to the index. Fifteen facts known before the fill were compared on the 2016-26 trades (momentum, distance from the high, zone age, departure, room, season strength and so on); only these two pointed the same way in both books and both halves, and momentum did not help. Checked once on 2013 - Oct 2016, years no stock test had used: the calm half made +0.32R a trade (178 trades), the other half -0.19R (178), p 0.03. By book: Nasdaq +0.35 / -0.26R, Helsinki +0.23 / -0.01R (100 trades, too few to prove it alone). In 2016-26 the gap was smaller, +0.47 / +0.29R, and it reversed in Nasdaq 2016-20 outside the post-correction periods. "Worth knowing" lists facts that are not part of the score.`,
+      `Monthly label (from 26 Dec 2026; a label, not a filter): whether the daily zone lies at least half inside (nested), touches or lies outside the stock's live monthly demand zones; none = it has no live one. Backtest 2013-26, nested or touching against the rest: all Nasdaq +0.32R (270 trades) against +0.34R (1,005); Nasdaq with a calm score of 50 or more +0.74R (149) against +0.36R (572), still within chance; all Helsinki +0.41R (119) against +0.24R (413), only from 2021 on. New trades will show whether it matters.`,
       `Company figures (from 26 Dec 2026; information only, not in the ranking): five simple measures that research links to how companies do over years - profitability, profit backed by cash, price against profit, debt, and whether the share count grows. Limits were fixed in advance. On the Nasdaq S/D trades of 2013-26, using only filings known at the time, they did not help: companies above the median made +0.27R a trade (489), the rest +0.41R (678). S/D trades last weeks, these figures work over years. Helsinki has too little history to test. Yahoo leaves large one-off costs out of operating profit, so a net loss is flagged separately.`,
       `Second Nasdaq book (from 26 Dec 2026, paper only, forward trades only): 18 trader programs changed the rule's settings on 2016-26 and a fixed judge counted the R. The best version changes nine settings: base candles up to 0.6 ATR, departure 0.5 ATR, limit 25% into the zone, season 7/10 with 14 days left, 3R of room, no early-entry skip, stop to entry after a close at +2R, 120-day limit. One look at 2013 - Oct 2016: 743 trades, +197R, against 254 trades and +13R for the current rule (p 0.005). Reasons for care: it trades three times as often in stocks that mostly rose, it beat random entries in the same stock by only +0.13R a trade there (p 0.09), and in 2025-26 it made about +28R against +51R. The same training found nothing better for Helsinki or for FX and commodities.`,
       `Paper accounts: each book starts at 10,000; every trade risks ${r.risk_pct}% of the balance at its fill; P/L = R result x the amount risked, compounding. Trades before the first live run (3 Nov 2026) were added in a backfill. Diary files: live_stocks/diary.csv / .md / .xlsx.`,
@@ -563,7 +607,7 @@
   }
 
   function render() {
-    tabs(); picks(DATA); trained(DATA);
+    tabs(); picks(DATA); small(DATA); trained(DATA);
     setupRows($("setups"), DATA.setups, "No fresh demand zone within 5 ATR sits in a BUY season.");
     setupRows($("watch"), DATA.watch, "Nothing on the watch list.");
     slots(DATA); diary(DATA);
@@ -572,11 +616,12 @@
   fetch("stocks.json", { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error("stocks.json " + r.status); return r.json(); }).then((D) => {
     DATA = D; D.watch = D.watch || []; D.stale = D.stale || []; ALL = D.setups.concat(D.watch, (D.trained || {}).setups || []);
     header(D); render(); account(D); method(D);
+    ["saAcc", "saRisk"].forEach((id) => $(id).addEventListener("input", () => small(DATA)));
     $("stale").textContent = D.stale.length ? `Not listed, data not current (last bar more than 3 days behind): ${D.stale.join(", ")}.` : "";
     const sk = D.skipped || [];
     $("earlyskip").textContent = sk.length ? `Fills skipped by the rules (early entry, open-trade cap) since ${fmtDate(D.diary_start)} (not in the diary): ` +
       sk.map((x) => `${x.market} ${x.fill_date} ${/cap/.test(x.skip_why) ? "(cap)" : "(early)"} ${x.status} ${(+x.R) >= 0 ? "+" : ""}${(+x.R).toFixed(2)}R`).join(" · ") : "";
-    const first = ALL.findIndex((s) => !s.skip);
+    const top1 = document.querySelector("#picks tr.pick"), first = top1 ? +top1.dataset.i : ALL.findIndex((s) => !s.skip);
     if (ALL.length) select(first >= 0 ? first : 0); else $("chartcard").hidden = true;
   }).catch((e) => { $("headline").textContent = "Data could not be loaded"; $("dek").innerHTML = `<span class="err">${esc(e.message)}</span>`; });
 })();
