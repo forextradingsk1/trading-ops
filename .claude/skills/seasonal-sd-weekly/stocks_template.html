@@ -66,6 +66,7 @@
   .mk{ font-weight:700; white-space:nowrap; }
   .pill{ display:inline-block; padding:1px 8px; border-radius:999px; font:600 11.5px var(--mono); letter-spacing:.04em; white-space:nowrap; }
   .p-buy{ background:var(--long-soft); color:var(--long); } .p-sell{ background:var(--short-soft); color:var(--short); }
+  .p-top{ background:var(--ok); color:var(--page); font-weight:700; }
   .p-ok{ background:var(--ok-soft); color:var(--ok); } .p-warn{ background:var(--warn-soft); color:var(--warn); }
   .p-mute{ background:var(--surface-2); color:var(--muted); }
   .p-dl{ color:var(--wzone); border:1px solid var(--wzone); background:transparent; }
@@ -114,7 +115,7 @@
     <h2>Best picks</h2>
     <p class="sub">The tradable setups below, calmest stock first, up to five per book. Calm score 0-100: how little the
       stock swings (60-day volatility) and how little it follows the index (1-year beta) compared with the others in its
-      book. A ranking only: the rule and the paper diary still take every setup. Click a row to see its chart and analysis below.</p>
+      book. A ranking only: the rule and the paper diary still take every setup. "Top calm" marks a score of 80 or more. Click a row to see its chart and analysis below.</p>
     <div class="tbl"><table>
       <thead><tr><th>#</th><th>Stock</th><th>Book</th><th>Calm score</th><th>Distance</th><th>Target</th><th>Season left</th><th>Company</th><th>Worth knowing</th></tr></thead>
       <tbody id="picks"></tbody>
@@ -207,6 +208,13 @@
       <div class="strip" id="acctstrip2" style="margin-top:0"></div>
       <div id="equity" style="width:100%;height:180px"></div>
     </div>
+    <div class="card" id="calmcard" style="margin-bottom:16px" hidden>
+      <div class="card-head"><h3>New trades by calm score</h3><span class="small" id="calmnote"></span></div>
+      <div class="tbl"><table>
+        <thead><tr><th>Book</th><th>Group</th><th>Open</th><th>Closed</th><th>Won</th><th>Total</th><th>Average</th></tr></thead>
+        <tbody id="calmrows"></tbody>
+      </table></div>
+    </div>
     <div class="diary" id="diary"></div>
   </section>
 
@@ -286,7 +294,7 @@
   }
 
   // calm score (research/stock_picks): a ranking between setups, never a filter
-  const calmPill = (c) => !c ? "" : `<span class="pill ${c.band === "calm" ? "p-ok" : c.band === "wild" ? "p-warn" : "p-mute"}" title="Swings more than ${c.vol_rank}% and follows the index more than ${c.beta_rank}% of its book">calm ${c.score}</span>`;
+  const calmPill = (c) => !c ? "" : `<span class="pill ${c.band === "top" ? "p-top" : c.band === "calm" ? "p-ok" : c.band === "wild" ? "p-warn" : "p-mute"}" title="Swings more than ${c.vol_rank}% and follows the index more than ${c.beta_rank}% of its book">${c.band === "top" ? "top calm" : "calm"} ${c.score}</span>`;
   // where the daily zone sits against the monthly demand zones: a label, never a filter
   const inMonth = (s) => s.monthly === "nested" || s.monthly === "touching";
   const monthPill = (s) => !s.monthly ? "" : `<span class="pill ${inMonth(s) ? "p-ok" : "p-mute"}" title="where the daily zone sits against the monthly demand zones (label only)">monthly ${esc(s.monthly)}</span>`;
@@ -395,7 +403,7 @@
   function analysis(s) {
     if (!s.calm) return "";
     const c = s.calm, k = known(s);
-    const say = c.band === "calm" ? "A calm stock, the kind that did best at demand zones." : c.band === "wild" ? "Among the most restless fifth; such trades earned about nothing on average (+0.03R)." : "In the restless half, which did worse than the calm half.";
+    const say = c.band === "top" ? (s.book === "helsinki" ? "In the top calm group (80 or more); in Helsinki that group has shown no steady advantage." : "In the top calm group (80 or more), which made the best Nasdaq trades: +0.83R on average against +0.22R for the rest.") : c.band === "calm" ? "Calmer than most of its book, but below the top calm group (80 or more)." : c.band === "wild" ? "Among the most restless fifth; such trades earned about nothing on average (+0.03R)." : "In the restless half, which did worse than the calm half.";
     return `<br><b>Analysis:</b> calm score ${c.score}/100. It swings more than ${c.vol_rank}% of its book and follows the index more than ${c.beta_rank}%. ${say}` + (k.length ? ` Worth knowing (not in the score): ${esc(k.join(", "))}.` : "");
   }
 
@@ -511,7 +519,7 @@
       const res = t.status === "open" ? `<span class="pill p-mute">open ${R >= 0 ? "+" : ""}${R.toFixed(2)}R${pnl}</span>`
         : `<span class="pill ${R > 0 ? "p-ok" : "p-warn"}">${esc(t.status)} ${R >= 0 ? "+" : ""}${R.toFixed(2)}R${pnl}</span>`;
       return `<details><summary><span class="num small">${esc(t.fill_date)}</span><span class="mk">${esc(t.market)}</span>
-        ${bookPill(t.book)} ${clsPill(t.s_class, t.s_why)}${t.weekly ? ` <span class="pill p-mute" title="daily zone vs the weekly demand zones on the fill day (tag only)">weekly ${esc(t.weekly)}</span>` : ""} ${fundPill(t.f_score, t.f_band, t.f_value, "Fundamental score at the fill (exp71, tag only)")} ${res} <span class="small">entry ${esc(t.entry)} · stop ${esc(t.stop)} · target ${esc(t.target)} (${parseFloat(t.target_R).toFixed(1)}R) · risk ${esc(t.risk_acct_pct)}% = ${money(t.risk_money)}</span></summary>
+        ${bookPill(t.book)}${diaryCalm(t.s_calm)} ${clsPill(t.s_class, t.s_why)}${t.weekly ? ` <span class="pill p-mute" title="daily zone vs the weekly demand zones on the fill day (tag only)">weekly ${esc(t.weekly)}</span>` : ""} ${fundPill(t.f_score, t.f_band, t.f_value, "Fundamental score at the fill (exp71, tag only)")} ${res} <span class="small">entry ${esc(t.entry)} · stop ${esc(t.stop)} · target ${esc(t.target)} (${parseFloat(t.target_R).toFixed(1)}R) · risk ${esc(t.risk_acct_pct)}% = ${money(t.risk_money)}</span></summary>
         <p>${esc(t.reason)}${t.s_class && t.s_class !== "nan" ? ` <b>Class ${esc(t.s_why)}</b>` : ""}${t.exit_date ? ` Exit ${esc(t.exit_date)} at ${esc(t.exit_price)}; balance after ${money(t.balance_after)}.` : ""}</p>
         <div class="tchart" data-i="${i}"></div><p class="tlegend">Daily candles · ▲ fill · ● exit · ■ zone formed · lines: entry, stop (red), target (green), zone edges (dotted)</p></details>`;
     }).join("") || '<p class="small">No trade yet.</p>';
@@ -557,6 +565,17 @@
     c.timeScale().setVisibleLogicalRange({ from: Math.max(0, iF - 50), to: ch.bars.length - 1 + 4 });
   }
 
+  // results of the new trades by calm group (live_stocks.calm_groups)
+  function calmGroups(D) {
+    const g = D.calm_groups;
+    $("calmcard").hidden = !g;
+    if (!g) return;
+    const r = (x) => `${x >= 0 ? "+" : ""}${x.toFixed(2)}R`, N = [["top", "top calm, 80+"], ["calm", "50-79"], ["rest", "under 50"]];
+    $("calmnote").textContent = `bought from ${fmtDate(g.start)}, closed trades only in the result`;
+    $("calmrows").innerHTML = ["nasdaq", "helsinki"].flatMap((b) => N.map(([k, n]) => { const x = g.books[b][k];
+      return `<tr><td>${bookPill(b)}</td><td>${n}</td><td class="num">${x.open}</td><td class="num">${x.closed}</td><td class="num">${x.wins}</td><td class="num">${x.closed ? r(x.total_R) : "&ndash;"}</td><td class="num">${x.closed ? r(x.total_R / x.closed) : "&ndash;"}</td></tr>`; })).join("");
+  }
+  const diaryCalm = (v) => v === "" || v == null || v === "nan" ? "" : ` <span class="pill ${+v >= 80 ? "p-top" : +v >= 50 ? "p-ok" : +v < 20 ? "p-warn" : "p-mute"}" title="calm score on the day of purchase (label only)">${+v >= 80 ? "top calm" : "calm"} ${Math.round(+v)}</span>`;
   function account(D) {
     const a = D.books.nasdaq.account, h = D.books.helsinki.account;
     $("acctnote").textContent = `each starts at ${money(a.start)} · ${a.risk_pct}% of the balance per trade, no correlation sizing (as in the backtest) · costs ${D.books.nasdaq.cost_pct.toFixed(2)}% / ${D.books.helsinki.cost_pct.toFixed(2)}%`;
@@ -599,6 +618,7 @@
       `Fundamental tag (Nasdaq only, from 8 Nov 2026; a tag, not a filter): a 0-100 score from the company's SEC filings as known before the fill - revenue growth, operating-margin change, cash, dilution and valuation (operating profit / market cap ranked among the Nasdaq 100, loss-makers last), with the weights of Sakke's small-cap analyst. Bands: top ${r.fund_top ?? 72}+ (green), bottom under ${r.fund_bottom ?? 64} (red); valuation cheap / middle / expensive = thirds of the ranking. Backtest (exp71, Nasdaq season trades 2016-20 / 2021-26): top band +0.49 / +0.67R, bottom band +0.72 / +0.08R - a recent effect; the expensive third was the weakest in both halves (+0.38 / +0.37R vs cheap +0.60 / +0.41R). Helsinki has no free filing history, so no score there.`,
       `Stock class (from 19 Nov 2026; a tag, not a filter - every setup is still taken): <b>A post-turn</b> (green, Nasdaq only) = the fill falls in the 61 sessions from a QQQ correction turn - QQQ closed at least 10% below its high, then back above its 50-day average; <b>C high beta</b> (amber) = the stock's 1-year beta to its index (QQQ / OMX Helsinki GI) is in the top third of its book that day; <b>B normal</b> = everything else. A beats beta. Backtest (exp85c, season-book trades 2016-20 / 2021-26): Nasdaq A +0.91 / +0.82R, B +0.41 / +0.38R, C +0.11 / +0.08R; Helsinki B +0.69 / +0.38R, C -0.13 / +0.19R. High-beta stocks tend to run through demand zones; after a turn the market lifts every zone, high beta included (+1.00R). Caveats: the classes were settled on the same trades, and A rests on 8 turns (2020 and 2021 carry much of it). RS leadership and revenue growth were tested too (exp85) and add nothing to zone entries. Hover a class tag for its reason.`,
       `Calm score (from 26 Dec 2026; a ranking, not a filter): 100 minus the average of the stock's ranks in its book by 60-day volatility and by 1-year beta to the index. Fifteen facts known before the fill were compared on the 2016-26 trades (momentum, distance from the high, zone age, departure, room, season strength and so on); only these two pointed the same way in both books and both halves, and momentum did not help. Checked once on 2013 - Oct 2016, years no stock test had used: the calm half made +0.32R a trade (178 trades), the other half -0.19R (178), p 0.03. By book: Nasdaq +0.35 / -0.26R, Helsinki +0.23 / -0.01R (100 trades, too few to prove it alone). In 2016-26 the gap was smaller, +0.47 / +0.29R, and it reversed in Nasdaq 2016-20 outside the post-correction periods. "Worth knowing" lists facts that are not part of the score.`,
+      `Top calm (from 26 Dec 2026; a label, not a filter): a calm score of 80 or more. Backtest 2013-26, Nasdaq: 80+ made +0.83R a trade (239 trades), 50-79 +0.24R (485) and under 50 +0.21R (551), so the gain sits in the top group and does not rise step by step. 80+ was best in all three periods, but it was picked after seeing these results, and many of its trades are in similar companies (utilities, consumer names). In Helsinki the group showed no steady advantage. The diary therefore counts new trades by group.`,
       `Monthly label (from 26 Dec 2026; a label, not a filter): whether the daily zone lies at least half inside (nested), touches or lies outside the stock's live monthly demand zones; none = it has no live one. Backtest 2013-26, nested or touching against the rest: all Nasdaq +0.32R (270 trades) against +0.34R (1,005); Nasdaq with a calm score of 50 or more +0.74R (149) against +0.36R (572), still within chance; all Helsinki +0.41R (119) against +0.24R (413), only from 2021 on. New trades will show whether it matters.`,
       `Company figures (from 26 Dec 2026; information only, not in the ranking): five simple measures that research links to how companies do over years - profitability, profit backed by cash, price against profit, debt, and whether the share count grows. Limits were fixed in advance. On the Nasdaq S/D trades of 2013-26, using only filings known at the time, they did not help: companies above the median made +0.27R a trade (489), the rest +0.41R (678). S/D trades last weeks, these figures work over years. Helsinki has too little history to test. Yahoo leaves large one-off costs out of operating profit, so a net loss is flagged separately.`,
       `Second Nasdaq book (from 26 Dec 2026, paper only, forward trades only): 18 trader programs changed the rule's settings on 2016-26 and a fixed judge counted the R. The best version changes nine settings: base candles up to 0.6 ATR, departure 0.5 ATR, limit 25% into the zone, season 7/10 with 14 days left, 3R of room, no early-entry skip, stop to entry after a close at +2R, 120-day limit. One look at 2013 - Oct 2016: 743 trades, +197R, against 254 trades and +13R for the current rule (p 0.005). Reasons for care: it trades three times as often in stocks that mostly rose, it beat random entries in the same stock by only +0.13R a trade there (p 0.09), and in 2025-26 it made about +28R against +51R. The same training found nothing better for Helsinki or for FX and commodities.`,
@@ -615,7 +635,7 @@
 
   fetch("stocks.json", { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error("stocks.json " + r.status); return r.json(); }).then((D) => {
     DATA = D; D.watch = D.watch || []; D.stale = D.stale || []; ALL = D.setups.concat(D.watch, (D.trained || {}).setups || []);
-    header(D); render(); account(D); method(D);
+    header(D); render(); account(D); calmGroups(D); method(D);
     ["saAcc", "saRisk"].forEach((id) => $(id).addEventListener("input", () => small(DATA)));
     $("stale").textContent = D.stale.length ? `Not listed, data not current (last bar more than 3 days behind): ${D.stale.join(", ")}.` : "";
     const sk = D.skipped || [];
