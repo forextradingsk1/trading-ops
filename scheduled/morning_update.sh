@@ -71,6 +71,7 @@ step 'vturn_live' "$py" vturn_live.py
 step 'pullback_live' "$py" pullback_live.py
 cd "$lab"
 step 'live_gold' "$py" strategies/trend4h/live_gold.py
+step 'live_zone_gap' "$py" strategies/gold_zone_gap/live_zone_gap.py      # second sheet of the gold page (paper)
 # Level reaction rule + VWAP confluence fade (paper; frozen 2026-12-08): rebuilds ~/trading/pages/level-reaction, ~/trading/pages/vwap-fade
 step 'level_rules' "$py" strategies/level_rules/live_rules.py
 
@@ -96,6 +97,7 @@ mv "$out/vturn/latest.json" "$out/vturn/vturn.json"
 cp "$skills/gold-fvg/template.html" "$out/gold/index.html"
 cp "$lab/strategies/trend4h/live/latest.json" "$out/gold/gold.json"
 cp "$lab/strategies/trend4h/live/note.json" "$out/gold/note.json"
+[ -f "$lab/strategies/gold_zone_gap/live/latest.json" ] && cp "$lab/strategies/gold_zone_gap/live/latest.json" "$out/gold/zone.json"
 cp "$lab/strategies/topdown_intraday/template.html" "$out/intraday/index.html"
 cp "$lab/strategies/topdown_intraday/live/latest.json" "$out/intraday/intraday.json"
 step 'page_notes' "$py" scheduled/page_notes.py
