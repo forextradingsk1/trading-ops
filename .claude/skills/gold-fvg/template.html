@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<title>Gold FVG Tracker</title>
+<title>Gold strategies</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <!--
   Template for the gold 4h FVG paper tracker (gold-fvg skill). Everything is rendered from gold.json
@@ -82,11 +82,24 @@
   .method li{ margin-bottom:4px; }
   .err{ color:var(--short); font-family:var(--mono); font-size:13px; }
   .empty{ padding:14px; font-size:13.5px; color:var(--muted); }
-  @media (max-width:560px){ #chart{ height:320px; } .strip div{ min-width:76px; } .tchart{ margin-left:0; } }
+  .tabs{ display:flex; gap:4px; border-bottom:1px solid var(--hairline); overflow-x:auto; }
+  .tabs button{ font:600 14.5px var(--sans); color:var(--muted); background:none; border:0; border-bottom:2px solid transparent; padding:10px 14px; cursor:pointer; white-space:nowrap; }
+  .tabs button[aria-selected="true"]{ color:var(--ink); border-bottom-color:var(--gold); }
+  .tabs button:focus-visible{ outline:2px solid var(--accent); outline-offset:-2px; }
+  .sheet{ display:flex; flex-direction:column; gap:30px; } .sheet[hidden]{ display:none; }
+  #zchart{ width:100%; height:420px; }
+  .strip b span{ font-size:inherit; letter-spacing:0; } .strip b .up{ color:var(--long); } .strip b .dn{ color:var(--short); }
+  #zwatch td{ white-space:nowrap; }
+  @media (max-width:560px){ #zchart{ height:320px; } #chart{ height:320px; } .strip div{ min-width:76px; } .tchart{ margin-left:0; } }
 </style>
 
 <div class="wrap">
   <a href="../" style="display:inline-block;margin:0 0 12px;font-size:13.5px;color:inherit;opacity:.7;text-decoration:none">&larr; Strategy pages</a>
+  <div class="tabs" role="tablist" aria-label="Gold strategies">
+    <button role="tab" id="tab-fvg" aria-controls="sheet-fvg" aria-selected="true">4h FVG</button>
+    <button role="tab" id="tab-zone" aria-controls="sheet-zone" aria-selected="false" tabindex="-1">Zone gap</button>
+  </div>
+  <div class="sheet" id="sheet-fvg" role="tabpanel" aria-labelledby="tab-fvg">
   <header>
     <div class="eyebrow">Gold futures · 4h fair value gaps · paper</div>
     <h1 id="headline">Gold FVG tracker</h1>
@@ -148,6 +161,44 @@
   </section>
 
   <p class="small" id="foot"></p>
+  </div>
+
+  <div class="sheet" id="sheet-zone" role="tabpanel" aria-labelledby="tab-zone" hidden>
+    <div>
+      <div class="eyebrow">Gold futures · daily zones and 4h gaps · paper</div>
+      <h1 id="zhead">Zone gap tracker</h1>
+      <p class="dek">The weekly structure sets the side. After price touches a daily supply or demand zone, the trade waits
+        for a new 4h gap away from it, then enters on the 15-minute sweep and close back inside that gap.</p>
+      <div class="strip" id="zstrip"></div>
+    </div>
+    <section class="card">
+      <div class="card-head"><h3>4h chart and nearest zones</h3><span class="small" id="zdate"></span></div>
+      <div id="zchart"></div>
+      <div class="legend"><span><i style="border-color:var(--gold)"></i>your zones: entry side</span>
+        <span><i style="border-color:var(--accent);border-top-style:dashed"></i>automatic zones: entry side</span>
+        <span><i style="border-color:var(--short);border-top-style:dotted"></i>your zone stops</span><span>New York time</span></div>
+    </section>
+    <section>
+      <h2>Zones being watched</h2>
+      <p class="sub">Zones in the direction of the weekly structure. Reaching the level is not an entry: a new 4h gap has to form first.</p>
+      <div class="tbl"><table><thead><tr><th>Source</th><th>Side</th><th>Zone</th><th>Level now</th><th>Zone stop now</th><th>Price vs zone</th><th>Step</th></tr></thead><tbody id="zwatch"></tbody></table></div>
+    </section>
+    <section>
+      <h2>Paper accounts</h2>
+      <p class="sub" id="zacctsub"></p>
+      <div class="tbl"><table><thead><tr><th>Book</th><th>Balance</th><th>Sum</th><th>Winners / closed</th><th>Open</th><th>Max drawdown</th></tr></thead><tbody id="zacct"></tbody></table></div>
+    </section>
+    <section>
+      <h2>Trade diary</h2>
+      <p class="sub" id="zdiarysub"></p>
+      <div class="diary" id="zdiary"></div>
+      <h2 style="margin-top:26px">Before the diary started</h2>
+      <p class="sub">What the same rule did earlier this autumn. Shown for reference and not counted in the accounts.</p>
+      <div class="diary" id="zold"></div>
+    </section>
+    <section><h2>Rules</h2><ul class="method" id="zmethod"></ul></section>
+    <p class="small" id="zfoot"></p>
+  </div>
 </div>
 
 <script>
@@ -325,16 +376,93 @@
       "Gap: three 4h candles where candle 3 stays clear of candle 1 (bullish: candle 3's low above candle 1's high). Only gaps in the trend's direction. A gap lives until a 15-minute close beyond its far edge, a trend change, 10 days, or its trade.",
       `Entry (${D.rules.entry.replace(/^A: /, "")}): after price reaches the gap, it has to take out the last 15-minute swing high (for a sell; the swing low for a buy), then a 15-minute candle closes back below that swing. Enter at that close.`,
       `Stop: the ${D.rules.stop}. Stop to breakeven at ${D.rules.be}, target ${D.rules.target}, at most ${D.rules.hold}. One trade at a time.`,
-      `Backtest, micro gold ${b.period} (1-minute bars, stop first, commission and slippage included): ${b.trades} trades, PF ${b.PF}, Sharpe ${b.sharpe}, max drawdown ${b.max_dd}%, ${R(b.avgR)} per trade; every year positive. ES and NQ showed no edge with the same rule, and longs earned more than shorts (+0.31R vs +0.11R).`,
+      `Backtest, micro gold ${b.period} (1-minute bars, stop first, commission and slippage included): ${b.trades} trades, PF ${b.PF}, Sharpe ${b.sharpe}, max drawdown ${b.max_dd}%, ${R(b.avgR)} per trade; ${b.years}. Contract changes are adjusted in all gold figures here (rerun 2026-12-26). ES and NQ showed no edge with the same rule, and longs earned more than shorts (+0.27R vs +0.10R).`,
       ...(D.shadow_backtest ? [`Daily trend tag (not a rule): "daily with" = the daily EMA20 is on the trade's side of the daily EMA50 at the last finished daily candle when price reaches the gap. Backtest ${D.shadow_backtest.period}: live-rule signals with the daily trend made ${R(D.shadow_backtest.avgR)} per trade as an account (${D.shadow_backtest.trades} trades, PF ${D.shadow_backtest.PF}, Sharpe ${D.shadow_backtest.sharpe}, max drawdown ${D.shadow_backtest.max_dd}%); the ${D.shadow_backtest.against_n} signals against it averaged ${R(D.shadow_backtest.against_avgR)}. Chosen after seeing the whole sample, and 2021-23 alone is not improved. The tracker still takes every signal; the shadow book counts the same diary without the against trades. The gap's distance to the 20 / 50 MAs did not sort the trades and is not tagged.`] : []),
       ...(D.shadow2_backtest ? [`Weekly trend and gap size tags (not rules): "weekly with" = the last finished weekly close is on the trade's side of its 20-week mean; a small gap is lower than ${D.small_gap} of the 4h ATR. Shadow book 2 runs the same rule but skips small gaps against the weekly trend, so it can also hold a trade the diary missed. Backtest ${D.shadow2_backtest.period}: ${D.shadow2_backtest.trades} trades, PF ${D.shadow2_backtest.PF}, Sharpe ${D.shadow2_backtest.sharpe}, max drawdown ${D.shadow2_backtest.max_dd}%, ${R(D.shadow2_backtest.avgR)} per trade; the ${D.shadow2_backtest.skipped_n} skipped signals averaged ${R(D.shadow2_backtest.skipped_avgR)} and lost in every test period. Found by slicing the same sample several times, so the forward record is the test.`] : []),
       ...(D.big_gap_backtest ? [`Big gap tag (not a rule): a gap at least ${D.big_gap} times the 4h ATR high. Backtest ${D.big_gap_backtest.period}: these ${D.big_gap_backtest.signals} signals made ${R(D.big_gap_backtest.avgR3)} per trade at the 3R target against ${R(D.big_gap_backtest.other_avgR3)} for all other gaps, and ${D.big_gap_backtest.hit5}% ran to 5R and ${D.big_gap_backtest.hit8}% to 8R before the stop (${R(D.big_gap_backtest.avgR5)} with a 5R target, ${R(D.big_gap_backtest.avgR8)} with 8R). The price watcher sends a Telegram alert when one forms and when it is entered. The diary still exits at 3R; a small sample, mostly 2025-26.`] : []),
-      `Data: micro gold 1-minute bars to ${day(D.mgc_to)}, then Yahoo GC=F (5-minute, 1-minute for the last days). The gold front month, so levels can differ a little from a GC1! chart around a roll.`,
+      `Data: micro gold (MGC) 1-minute bars from IB to ${day(D.mgc_to)}; Yahoo GC=F only as a backup (this run: ${D.feed}). Contract changes are not counted as price moves: open trades, gaps and the 4h chart are in the current contract's prices, closed trades in the prices of their own contract. Levels can differ a little from a GC1! chart around a change.`,
     ].map((x) => `<li>${x}</li>`).join("");
     $("foot").textContent = `Generated ${D.generated} · paper log of fixed rules, not advice.`;
   }
 
+  // ---- sheet 2: zone gap (zone.json = strategies/gold_zone_gap/live/latest.json)
+  const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const src = (b) => b === "user" ? '<span class="pill p-gold">yours</span>' : '<span class="pill p-mute">automatic</span>';
+  const legText = (x) => `${({ target: "target", stop: "stopped", trail: "trailed out", time: "time exit", open: "open" })[x.status] || x.status} ${R(x.R)}`;
+  function zoneChart(Z) {
+    const el = $("zchart"), [c, s] = baseChart(el, el.clientHeight), LS = LightweightCharts.LineStyle, C = Z.chart4h;
+    s.setData(C.map(([t, o, h, l, cl]) => ({ time: t, open: o, high: h, low: l, close: cl })));
+    const mine = Z.watch.filter((w) => w.book === "user"), auto = Z.watch.filter((w) => w.book !== "user").slice(0, 2);
+    const vis = C.slice(-160), near = mine.flatMap((w) => [w.near_adj, w.far_adj]);
+    const lo = Math.min(...vis.map((k) => k[3]), ...near), hi = Math.max(...vis.map((k) => k[2]), ...near);
+    s.applyOptions({ autoscaleInfoProvider: () => ({ priceRange: { minValue: lo, maxValue: hi } }) });
+    const add = (price, color, lineStyle) => s.createPriceLine({ price, color, lineStyle, lineWidth: 1, axisLabelVisible: true });
+    for (const w of mine) { add(w.near_adj, css("--gold"), LS.Solid); add(w.far_adj, css("--short"), LS.Dotted); }
+    for (const w of auto) add(w.near_adj, css("--accent"), LS.Dashed);
+    c.timeScale().setVisibleLogicalRange({ from: Math.max(0, C.length - 160), to: C.length + 3 });
+  }
+  function zoneTradeChart(el, Z, t) {
+    const ch = Z.trade_charts[t.id];
+    if (!ch || !ch.bars.length) { el.outerHTML = '<p class="small">No chart for this trade in this run.</p>'; return; }
+    const [c, s] = baseChart(el, el.clientHeight), LS = LightweightCharts.LineStyle, lv = [t.stop, t.target];
+    s.applyOptions({ lastValueVisible: false, autoscaleInfoProvider: (o) => { const r = o(); return r && r.priceRange ? { ...r, priceRange: { minValue: Math.min(r.priceRange.minValue, ...lv), maxValue: Math.max(r.priceRange.maxValue, ...lv) } } : r; } });
+    s.setData(ch.bars.map(([tm, o, h, l, cl]) => ({ time: tm, open: o, high: h, low: l, close: cl })));
+    const add = (price, color, lineStyle, lineWidth) => s.createPriceLine({ price, color, lineStyle, lineWidth, axisLabelVisible: true });
+    t.gap.forEach((g) => add(g, css("--gold"), LS.Dotted, 1)); add(t.stop, css("--short"), LS.Dashed, 2); add(t.target, css("--ok"), LS.Dashed, 2); add(t.entry, css("--accent"), LS.Solid, 2);
+    s.setMarkers([{ time: ch.fill, position: t.dir > 0 ? "belowBar" : "aboveBar", color: css("--accent"), shape: t.dir > 0 ? "arrowUp" : "arrowDown", text: "entry " + px(t.entry) }]);
+    const i = ch.bars.findIndex((b) => b[0] >= ch.fill); c.timeScale().setVisibleLogicalRange({ from: Math.max(0, i - 90), to: Math.min(ch.bars.length + 3, i + 250) });
+  }
+  function zoneTrades(el, list, Z, empty) {
+    el.innerHTML = list.length ? [...list].reverse().map((t) => `<details data-id="${t.id}"><summary><b class="num">${t.id}</b> ${side(t.dir)} ${src(t.book)} <span>${when(t.entry_time)}</span>
+      <span class="num">@ ${px(t.entry)}</span> <span class="pill ${t.main.R > 0 ? "p-ok" : "p-sell"}">3R book: ${legText(t.main)}</span> <span class="pill ${t.shadow.R > 0 ? "p-ok" : "p-sell"}">half and trail: ${legText(t.shadow)}</span></summary>
+      <p>Zone ${esc(t.zone)}, touched ${when(t.touched)}. Gap ${px(Math.min(...t.gap))} – ${px(Math.max(...t.gap))}. Entry ${px(t.entry)}, stop ${px(t.stop)} (${px(t.risk_pts)} pts), 3R target ${px(t.target)}.
+        ${t.shadow.status === "open" ? `Half and trail: ${t.shadow.half_off ? "half is off" : "half not yet off"}, stop now ${px(t.shadow.stop_now)}.` : ""}</p>
+      <div class="tchart"></div><div class="tlegend">15-minute candles · entry (solid), stop / 3R target (dashed), gap edges (dotted)</div></details>`).join("") : `<p class="empty">${empty}</p>`;
+    el.querySelectorAll("details").forEach((d) => d.addEventListener("toggle", () => { const x = d.querySelector(".tchart");
+      if (d.open && x && !x.dataset.done) { x.dataset.done = 1; zoneTradeChart(x, Z, list.find((t) => t.id === d.dataset.id)); } }));
+  }
+  function renderZone(Z) {
+    const up = Z.weekly_structure > 0, dn = Z.weekly_structure < 0, A = Z.accounts, B = Z.backtest;
+    const open = Z.trades.filter((t) => t.main.status === "open" || t.shadow.status === "open"), hot = Z.watch.filter((w) => w.touched), next = Z.watch[0];
+    $("zhead").textContent = open.length ? `Zone gap: ${open.length} trade${open.length > 1 ? "s" : ""} open` : hot.length ? "Zone gap: zone touched, waiting for the entry"
+      : next ? `Zone gap: next ${next.dir > 0 ? "buy" : "sell"} zone at ${px(next.near_adj)}` : "Zone gap: no zone to watch";
+    $("zstrip").innerHTML = [[`<span class="${up ? "up" : dn ? "dn" : ""}">${up ? "UP" : dn ? "DOWN" : "NONE"}</span>`, "weekly structure"], [px(up ? Z.down_below : Z.up_above), up ? "turns down on a weekly close below" : "turns up on a weekly close above"],
+      [px(Z.last), "last price"], [Z.watch.length, "zones watched"], [open.length, "open trades"]].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("");
+    $("zdate").textContent = `data to ${when(Z.data_to)} New York`;
+    zoneChart(Z);
+    $("zwatch").innerHTML = Z.watch.map((w) => `<tr><td>${src(w.book)}</td><td>${side(w.dir)}</td><td>${esc(w.zone)}</td><td class="num">${px(w.near_adj)}</td><td class="num">${px(w.near_adj + (w.zone_stop - w.near) * w.near_adj / w.near)}</td>
+      <td class="num">${px(w.dist)} pts away</td><td>${esc(w.state)}</td></tr>`).join("") || '<tr><td colspan="7" class="empty">No zone in the direction of the weekly structure.</td></tr>';
+    $("zacctsub").textContent = `Each book starts at ${money(Z.start_balance)} and risks 1% per trade. Both exits take the same entries.`;
+    $("zacct").innerHTML = [["Automatic zones, 3R target", "auto_main"], ["Automatic zones, half off at 3R and trail", "auto_shadow"], ["Your zones, 3R target", "user_main"], ["Your zones, half off at 3R and trail", "user_shadow"]]
+      .map(([n, k]) => [n, A[k]]).map(([n, a]) => `<tr><td>${n}</td><td class="num">${money(a.balance)}</td><td class="num">${R(a.sum_R)}</td><td class="num">${a.wins} / ${a.closed}</td><td class="num">${a.open}</td><td class="num">${a.max_dd_pct.toFixed(2)}%</td></tr>`).join("");
+    $("zdiarysub").textContent = `Every trade since ${when(Z.diary_start)} New York, rebuilt from the data on every run.`;
+    zoneTrades($("zdiary"), Z.trades, Z, "No trades yet."); zoneTrades($("zold"), Z.examples, Z, "None.");
+    $("zmethod").innerHTML = [
+      "Weekly structure: a weekly close beyond the last confirmed weekly swing high turns it up, below the last swing low turns it down. Swings have 3 weeks on each side.",
+      "Zone: the whole base, from the lowest body to the highest wick (mirrored for demand). The zone stop is one third of its height beyond it. Only the first touch counts. Your own zones use the stop you gave.",
+      "Gap: within 10 days of the touch a new 4h gap must form away from the zone. A 4h close beyond the zone stop ends the search.",
+      "Entry: within 10 days price returns into the gap, takes out the last 15-minute swing, and a 15-minute candle closes back. Stop: the extreme since the return plus 0.5 × ATR14 (4h). The stop is not moved to breakeven.",
+      "3R book: target 3R, at most 20 days. Half-and-trail book: half off at 3R, the rest trails by 3 × ATR14 (daily), at most 120 days.",
+      `Backtest on automatic daily zones, ${B.period}, ${B.trades} trades: 3R book PF ${B.main.PF}, Sharpe ${B.main.sharpe}, max drawdown ${B.main.max_dd}%, ${R(B.main.avgR)} per trade. Half and trail PF ${B.shadow.PF}, Sharpe ${B.shadow.sharpe}, max drawdown ${B.shadow.max_dd}%, ${R(B.shadow.avgR)}.`,
+      `Not a proven edge: most of it came in ${B.late.period} (${R(B.late.main)} per trade at 3R, against ${R(B.early.main)} in ${B.early.period}), and the same rule lost on 14 other markets (${R(B.others.main)}). This diary is the test. Your own zones have no backtest.`,
+      "Prices follow the current contract. Zones from before a contract roll are shifted by the roll, so older levels can sit above those on an unadjusted chart. The shift is applied from the first bar of the new contract.",
+    ].map((x) => `<li>${x}</li>`).join("");
+    $("zfoot").textContent = `Generated ${Z.generated} · paper log of fixed rules, not advice.`;
+  }
+  let zoneLoaded = false;
+  function showSheet(name) {
+    for (const n of ["fvg", "zone"]) { const on = n === name; $("sheet-" + n).hidden = !on; $("tab-" + n).setAttribute("aria-selected", on); $("tab-" + n).tabIndex = on ? 0 : -1; }
+    if (name === "zone" && !zoneLoaded) { zoneLoaded = true;
+      fetch("zone.json", { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error("zone.json " + r.status); return r.json(); }).then(renderZone)
+        .catch((e) => { $("zhead").textContent = "Data could not be loaded"; $("zstrip").innerHTML = `<span class="err">${esc(e)}</span>`; }); }
+  }
+  const sheetFromHash = () => showSheet(location.hash === "#zone" ? "zone" : "fvg");
+  for (const n of ["fvg", "zone"]) { $("tab-" + n).addEventListener("click", () => { history.replaceState(null, "", "#" + n); showSheet(n); });
+    $("tab-" + n).addEventListener("keydown", (e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const o = n === "fvg" ? "zone" : "fvg"; $("tab-" + o).focus(); $("tab-" + o).click(); } }); }
+  window.addEventListener("hashchange", sheetFromHash);
+
   fetch("gold.json", { cache: "no-store" }).then((r) => { if (!r.ok) throw new Error("gold.json " + r.status); return r.json(); })
     .then(render)
     .catch((e) => { $("headline").textContent = "Data could not be loaded"; $("runnote").innerHTML = `<span class="err">${e}</span>`; });
+  sheetFromHash();
 </script>
