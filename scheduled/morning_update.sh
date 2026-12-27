@@ -66,6 +66,8 @@ cd "$root/Seasonality"
 step 'fetch_stocks' "$py" fetch_stocks.py
 cd "$lab/strategies/weekly_sd_zones"
 [ -f live_stocks.py ] && step 'live_stocks' "$py" -W ignore live_stocks.py
+# keeps today's scans (stocks, currencies) and the Nasdaq 100 member list in live_stocks/history/; warns when the disk runs low
+step 'daily_saves' "$py" daily_saves.py
 cd "$lab/strategies/base_breakout"
 step 'vturn_live' "$py" vturn_live.py
 step 'pullback_live' "$py" pullback_live.py

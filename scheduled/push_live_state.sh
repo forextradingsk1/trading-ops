@@ -21,7 +21,7 @@ if [ -n "$parent" ]; then git read-tree "$parent"; else git read-tree --empty; f
 git add -A -f -- ':(glob)strategies/*/live/**' ':(glob)strategies/*/live_stocks/**' \
     ':(exclude,glob)strategies/orderflow/live/orderflow.db*'   # -f: some live files are gitignored on master
 git rm -r -q -f --cached --ignore-unmatch -- "strategies/orderflow/live/orderflow.db*"   # also drop it from the previous backup
-# GitHub refuses files over 100 MB. The order-flow tick database (raw ticks, 60-day rolling, not strategy state) is
+# GitHub refuses files over 100 MB. The order-flow tick database (raw ticks, all kept since 2026-12-27, not strategy state) is
 # excluded above since 2026-12-12; this also leaves out any other file over 50 MB.
 git ls-files -s | while read -r mode sha stage path; do
     if [ "$(git cat-file -s "$sha")" -gt 50000000 ]; then
