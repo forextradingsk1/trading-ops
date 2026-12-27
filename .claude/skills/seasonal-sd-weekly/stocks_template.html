@@ -197,6 +197,19 @@
     </table></div>
   </section>
 
+  <section id="halfsec" hidden>
+    <h2>Half at the target, on paper</h2>
+    <p class="sub">The same buys, stops and targets as the current Nasdaq book, but only half is sold at the target. The rest is held with its
+      stop at the entry price, for up to 120 days after buying. In the 2013-26 test this made more in total, but the held half only did as well as
+      the average Nasdaq stock, so it runs on paper first.</p>
+    <div class="strip" id="hstrip"></div>
+    <p class="small" id="hnote"></p>
+    <div class="tbl" id="htradesbox"><table>
+      <thead><tr><th>Bought</th><th>Stock</th><th>Entry</th><th>Stop</th><th>Target</th><th>Half sold</th><th>Result</th><th>Current book</th><th>Sold</th></tr></thead>
+      <tbody id="htrades"></tbody>
+    </table></div>
+  </section>
+
   <section>
     <h2>Trade diary</h2>
     <p class="sub" id="diarysub"></p>
@@ -373,6 +386,23 @@
       return `<tr><td class="num">${esc(x.fill_date)}</td><td class="mk">${esc(x.market)}</td><td class="num">${esc(x.entry)}</td><td class="num">${esc(x.stop)}</td><td class="num">${esc(x.target)}</td>
         <td><span class="pill ${x.status === "open" ? "p-mute" : R > 0 ? "p-ok" : "p-warn"}">${esc(x.status)} ${R >= 0 ? "+" : ""}${R.toFixed(2)}R</span></td><td class="num">${esc(x.exit_date)}</td></tr>`; }).join("");
     wire($("tsetups"));
+  }
+  function halfBook(D) {
+    const t = D.half;
+    $("halfsec").hidden = !t || BOOK === "helsinki";
+    if (!t) return;
+    const sg = (x, n) => `${x >= 0 ? "+" : ""}${x.toFixed(n)}R`, st = t.stats, lv = t.live_same_period || {};
+    $("hstrip").innerHTML = [[st.open, "open trades"], [t.half_sold, "of them half sold"], [st.closed, "closed"], [sg(t.R_all, 1), "this book"],
+      [sg(lv.R_all ?? 0, 1), "current book"], [pct(t.account.return_pct), "return"]].map(([v, l]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join("");
+    $("hnote").textContent = `Counting new trades from ${fmtDate(t.start)}. Both totals include open trades at the last close; "current book" is the current Nasdaq book's trades bought since the same day. ` +
+      `Same money rules: ${D.rules.risk_pct}% risk, at most ${D.rules.max_open} open trades, and a trade counts as open until its rest is sold.` + (t.capped ? ` ${t.capped} fill${t.capped === 1 ? "" : "s"} skipped because the book was full.` : "") +
+      (t.trades.length ? "" : " No trades yet.");
+    $("htradesbox").hidden = !t.trades.length;
+    $("htrades").innerHTML = t.trades.map((x) => { const R = parseFloat(x.R), open = x.status === "open";
+      return `<tr><td class="num">${esc(x.fill_date)}</td><td class="mk">${esc(x.market)}</td><td class="num">${esc(x.entry)}</td><td class="num">${esc(x.stop)}</td><td class="num">${esc(x.target)}</td>
+        <td class="num">${x.half_date ? `${esc(x.half_date)}<br><span class="small">at ${esc(x.half_price)}, ${sg(parseFloat(x.half_R), 2)}</span>` : "&ndash;"}</td>
+        <td><span class="pill ${open ? "p-mute" : R > 0 ? "p-ok" : "p-warn"}">${esc(open && x.half_date ? "half open" : x.status)} ${sg(R, 2)}</span></td>
+        <td class="num">${sg(parseFloat(x.live_R), 2)}</td><td class="num">${esc(x.exit_date)}</td></tr>`; }).join("");
   }
   function wire(tb) {
     tb.querySelectorAll("tr.pick").forEach((tr) => {
@@ -646,7 +676,7 @@
   }
 
   function render() {
-    tabs(); picks(DATA); small(DATA); trained(DATA);
+    tabs(); picks(DATA); small(DATA); trained(DATA); halfBook(DATA);
     setupRows($("setups"), DATA.setups, "No fresh demand zone within 5 ATR sits in a BUY season.");
     setupRows($("watch"), DATA.watch, "Nothing on the watch list.");
     slots(DATA); diary(DATA);
