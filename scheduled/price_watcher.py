@@ -314,6 +314,8 @@ def main():
     for key, m, test in cs:
         if key in sent:
             continue
+        if key.startswith("OH|") and key.endswith("|near") and key[:-4] + "hit" in sent:
+            continue                                      # first touch only: the zone is used up once its limit was hit
         if m not in cache:
             cache[m] = bars_since(m, since)
         b = cache[m]

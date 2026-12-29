@@ -19,7 +19,9 @@ import json
 import sys
 import urllib.parse
 import urllib.request
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -60,6 +62,14 @@ def money(x):
     return f"{float(x):,.0f}"
 
 
+def fi_time(ny):
+    """Diary time (New York, no zone) as Finnish time, e.g. Mon 28 Dec 01:01."""
+    if not ny:
+        return "?"
+    t = datetime.fromisoformat(str(ny)).replace(tzinfo=ZoneInfo("America/New_York"))
+    return f"{t.astimezone(ZoneInfo('Europe/Helsinki')):%a %d %b %H:%M}"
+
+
 def trade_events(trades, key, is_open, label, seen, new_seen):
     """Lines for trades first seen (opened) and trades whose status changed from open (closed)."""
     out = []
@@ -96,7 +106,8 @@ def opening_hour(seen, new_seen):
     def lab(t, closed):
         base = f"{t['sym']} {side(t['dir'])} {px(t['entry'])}"
         if closed:
-            return f"{base} closed: {t['status']} {t.get('R_net', t.get('R', 0)):+.2f}R ({float(t.get('pnl_money') or 0):+,.0f})"
+            return (f"{base} closed: {t['status']} {t.get('R_net', t.get('R', 0)):+.2f}R ({float(t.get('pnl_money') or 0):+,.0f})"
+                    f" · filled {fi_time(t.get('fill_time'))}, closed {fi_time(t.get('exit_time'))} Finnish time")
         return f"{base} filled {t.get('fill_time', '')[:16]}, stop {px(t['stop'])}, target {px(t['target'])}"
     out += trade_events(j["diary"]["trades"], lambda t: f"OH|{t['sym']}|{t['base_start']}|{t['dir']}",
                         lambda t: t.get("status") == "open", lab, seen, new_seen)
